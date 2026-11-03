@@ -1,0 +1,280 @@
+"use client";
+
+import Link from "next/link";
+import { useParams, useRouter } from "next/navigation";
+import { useState } from "react";
+import { api } from "@/lib/api";
+import { useApi } from "@/lib/hooks";
+import {
+  describeRemaining,
+  formatDate,
+  formatMoney,
+  formatTimestamp,
+  methodLabel,
+  stateInfo,
+} from "@/lib/format";
+import type { ClientDetail } from "@/lib/types";
+import { ClientForm } from "@/components/ClientForm";
+import { MembershipForm } from "@/components/MembershipForm";
+import {
+  Button,
+  buttonClass,
+  EmptyState,
+  ErrorNote,
+  Loading,
+  Modal,
+  sectionTitle,
+  Status,
+  TableWrap,
+  td,
+  th,
+} from "@/components/ui";
+
+export default function ClienteDetallePage() {
+  const { id } = useParams<{ id: string }>();
+  const router = useRouter();
+  const { data: client, error, reload } = useApi<ClientDetail>(`/clients/${id}`);
+  const [modal, setModal] = useState<"edit" | "plan" | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  if (error) {
+    return (
+      <div className="space-y-4">
+        <ErrorNote message={error} />
+        <Link href="/clientes" className={buttonClass("link")}>
+          Volver a clientes
+        </Link>
+      </div>
+    );
+  }
+  if (!client) return <Loading />;
+
+  const current = client.memberships[0];
+  const state = stateInfo[client.state];
+
+  // Ejecuta una acción y recarga la ficha; si falla, muestra el motivo
+  async function run(action: () => Promise<unknown>) {
+    setActionError(null);
+    try {
+      await action();
+      reload();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Ha ocurrido un error inesperado");
+    }
+  }
+
+  async function remove() {
+    const sure = window.confirm(
+      `¿Borrar a ${client!.firstName} ${client!.lastName} y todos sus datos (planes, pagos)?\n\nEsta acción no se puede deshacer. Si solo quiere dejar el gimnasio, es mejor darle de baja.`,
+    );
+    if (!sure) return;
+    setActionError(null);
+    try {
+      await api.delete(`/clients/${client!.id}`);
+      router.replace("/clientes");
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Ha ocurrido un error inesperado");
+    }
+  }
+
+  return (
+    <>
+      <Link href="/clientes" className={`${buttonClass("link")} mb-4`}>
+        Volver a clientes
+      </Link>
+
+      <header className="mb-8 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="font-display text-4xl font-semibold tracking-tight">
+            {client.firstName} {client.lastName}
+          </h1>
+          <p className="mt-0.5 flex flex-wrap items-center gap-x-4 text-tinta-suave">
+            <span>Socio nº {client.memberNumber}</span>
+            <Status tone={state.tone}>
+              <span className="text-tinta">{state.label}</span>
+            </Status>
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="secondary" onClick={() => setModal("edit")}>
+            Editar datos
+          </Button>
+          <Button onClick={() => setModal("plan")}>{current ? "Renovar plan" : "Asignar plan"}</Button>
+        </div>
+      </header>
+
+      {actionError && (
+        <div className="mb-6">
+          <ErrorNote message={actionError} />
+        </div>
+      )}
+
+      <section>
+        <h2 className={sectionTitle}>Plan actual</h2>
+        {current ? (
+          <div className="mt-2 rounded-[4px] border border-linea bg-papel px-5 py-4">
+            <p className="font-display text-3xl font-semibold leading-tight">{current.plan.name}</p>
+            <p className="mt-1">
+              Válido del {formatDate(current.startDate)} al {formatDate(current.endDate)}.{" "}
+              <span className="font-medium">{describeRemaining(current.endDate)}.</span>
+            </p>
+          </div>
+        ) : (
+          <div className="mt-2">
+            <EmptyState
+              title="Todavía no tiene ningún plan"
+              action={<Button onClick={() => setModal("plan")}>Asignar plan</Button>}
+            >
+              Asígnale un plan para que empiece a contar su fecha de caducidad.
+            </EmptyState>
+          </div>
+        )}
+      </section>
+
+      <section className="mt-10">
+        <h2 className={sectionTitle}>Datos</h2>
+        <dl className="mt-3 grid gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
+          <Detail label="Teléfono" value={client.phone} />
+          <Detail label="Email" value={client.email} />
+          <Detail label="DNI o NIE" value={client.dni} />
+          <Detail label="Fecha de nacimiento" value={client.birthDate ? formatDate(client.birthDate) : null} />
+          <Detail label="Alta en el gimnasio" value={formatTimestamp(client.joinedAt)} />
+          <Detail
+            label="Protección de datos"
+            value={client.consentGivenAt ? `Consentimiento firmado el ${formatTimestamp(client.consentGivenAt)}` : "Falta el consentimiento firmado"}
+          />
+          <div className="sm:col-span-2 lg:col-span-3">
+            <Detail label="Notas" value={client.notes} />
+          </div>
+        </dl>
+      </section>
+
+      <section className="mt-10">
+        <h2 className={`${sectionTitle} mb-3`}>Pagos</h2>
+        {client.payments.length === 0 ? (
+          <EmptyState title="Sin pagos registrados">
+            Al asignar un plan puedes registrar el cobro en el mismo paso.
+          </EmptyState>
+        ) : (
+          <TableWrap>
+            <thead>
+              <tr>
+                <th className={th}>Fecha</th>
+                <th className={th}>Concepto</th>
+                <th className={th}>Método</th>
+                <th className={th}>Estado</th>
+                <th className={`${th} text-right`}>Importe</th>
+                <th className={th}>
+                  <span className="sr-only">Acciones</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {client.payments.map((payment) => (
+                <tr key={payment.id} className="border-t border-linea">
+                  <td className={td}>{formatTimestamp(payment.paidAt ?? payment.createdAt)}</td>
+                  <td className={td}>{payment.concept ?? "Pago"}</td>
+                  <td className={td}>{methodLabel[payment.method]}</td>
+                  <td className={td}>
+                    <Status tone={payment.status === "PAID" ? "ok" : "warn"}>
+                      {payment.status === "PAID" ? "Cobrado" : "Pendiente"}
+                    </Status>
+                  </td>
+                  <td className={`${td} text-right font-medium`}>{formatMoney(payment.amount)}</td>
+                  <td className={`${td} text-right`}>
+                    {payment.status === "PENDING" && (
+                      <Button size="sm" variant="secondary" onClick={() => run(() => api.patch(`/payments/${payment.id}/pay`))}>
+                        Cobrar
+                      </Button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </TableWrap>
+        )}
+      </section>
+
+      {client.memberships.length > 1 && (
+        <section className="mt-10">
+          <h2 className={`${sectionTitle} mb-3`}>Historial de planes</h2>
+          <TableWrap>
+            <thead>
+              <tr>
+                <th className={th}>Plan</th>
+                <th className={th}>Desde</th>
+                <th className={th}>Hasta</th>
+              </tr>
+            </thead>
+            <tbody>
+              {client.memberships.map((membership) => (
+                <tr key={membership.id} className="border-t border-linea">
+                  <td className={td}>{membership.plan.name}</td>
+                  <td className={td}>{formatDate(membership.startDate)}</td>
+                  <td className={td}>{formatDate(membership.endDate)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </TableWrap>
+        </section>
+      )}
+
+      <section className="mt-12 border-t border-linea pt-6">
+        <h2 className={sectionTitle}>Baja y borrado</h2>
+        <p className="mb-3 mt-1 max-w-prose text-tinta-suave">
+          Dar de baja conserva el historial del cliente. Borrar elimina todos sus datos para siempre, por ejemplo
+          si pide que se supriman.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="secondary"
+            onClick={() =>
+              run(() => api.patch(`/clients/${client.id}/status`, { status: client.status === "ACTIVE" ? "INACTIVE" : "ACTIVE" }))
+            }
+          >
+            {client.status === "ACTIVE" ? "Dar de baja" : "Reactivar cliente"}
+          </Button>
+          <Button variant="danger" onClick={remove}>
+            Borrar cliente y sus datos
+          </Button>
+        </div>
+      </section>
+
+      {modal === "edit" && (
+        <Modal title="Editar datos" onClose={() => setModal(null)}>
+          <ClientForm
+            client={client}
+            onCancel={() => setModal(null)}
+            onSaved={() => {
+              setModal(null);
+              reload();
+            }}
+          />
+        </Modal>
+      )}
+
+      {modal === "plan" && (
+        <Modal title={current ? "Renovar plan" : "Asignar plan"} onClose={() => setModal(null)}>
+          <MembershipForm
+            clientId={client.id}
+            renewing={Boolean(current)}
+            onCancel={() => setModal(null)}
+            onSaved={() => {
+              setModal(null);
+              reload();
+            }}
+          />
+        </Modal>
+      )}
+    </>
+  );
+}
+
+function Detail({ label, value }: { label: string; value: string | null }) {
+  return (
+    <div>
+      <dt className="text-sm text-tinta-suave">{label}</dt>
+      <dd>{value || <span className="text-tinta-suave">—</span>}</dd>
+    </div>
+  );
+}

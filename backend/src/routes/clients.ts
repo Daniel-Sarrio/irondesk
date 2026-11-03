@@ -1,0 +1,143 @@
+import { Router } from "express";
+import { z } from "zod";
+import type { Prisma } from "@prisma/client";
+import { prisma } from "../prisma";
+import { startOfToday } from "../utils/dates";
+import { clientState } from "../utils/memberships";
+import { idParam, optionalDate, optionalEmail, optionalText } from "../utils/validation";
+
+const router = Router();
+
+const clientSchema = z.object({
+  firstName: z.string().trim().min(1, "El nombre es obligatorio"),
+  lastName: z.string().trim().min(1, "Los apellidos son obligatorios"),
+  email: optionalEmail,
+  phone: optionalText,
+  dni: optionalText,
+  birthDate: optionalDate,
+  notes: optionalText,
+  consentGiven: z.boolean().optional(), // consentimiento RGPD firmado
+});
+
+const listQuery = z.object({
+  q: z.string().trim().optional(),
+  status: z.enum(["active", "expired", "inactive"]).optional(),
+});
+
+// Añade el estado calculado (activo, por caducar, caducado...) a un cliente.
+// Se espera que el cliente venga con su última membresía en memberships[0].
+function withState<T extends { status: "ACTIVE" | "INACTIVE"; memberships: { endDate: Date }[] }>(
+  client: T,
+) {
+  const lastEndDate = client.memberships[0]?.endDate ?? null;
+  return { ...client, state: clientState(client.status, lastEndDate) };
+}
+
+// GET /api/clients?q=lucia&status=active
+router.get("/", async (req, res) => {
+  const { q, status } = listQuery.parse(req.query);
+  const today = startOfToday();
+  const where: Prisma.ClientWhereInput = {};
+
+  // Búsqueda: cada palabra debe aparecer en nombre, apellidos, email, teléfono, DNI o nº de socio
+  if (q) {
+    const words = q.split(/\s+/).filter(Boolean);
+    where.AND = words.map((word): Prisma.ClientWhereInput => {
+      const number = Number(word);
+      const isMemberNumber = Number.isInteger(number) && number > 0 && number < 1_000_000;
+      return {
+        OR: [
+          { firstName: { contains: word, mode: "insensitive" } },
+          { lastName: { contains: word, mode: "insensitive" } },
+          { email: { contains: word, mode: "insensitive" } },
+          { phone: { contains: word } },
+          { dni: { contains: word, mode: "insensitive" } },
+          ...(isMemberNumber ? [{ memberNumber: number }] : []),
+        ],
+      };
+    });
+  }
+
+  if (status === "inactive") {
+    where.status = "INACTIVE";
+  } else if (status === "active") {
+    where.status = "ACTIVE";
+    where.memberships = { some: { endDate: { gte: today } } };
+  } else if (status === "expired") {
+    where.status = "ACTIVE";
+    where.memberships = { none: { endDate: { gte: today } } };
+  }
+
+  const clients = await prisma.client.findMany({
+    where,
+    orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
+    include: {
+      // Solo la última membresía, para mostrar el plan y la fecha de caducidad
+      memberships: { orderBy: { endDate: "desc" }, take: 1, include: { plan: true } },
+    },
+  });
+
+  res.json(clients.map(withState));
+});
+
+// GET /api/clients/12
+router.get("/:id", async (req, res) => {
+  const id = idParam.parse(req.params.id);
+
+  const client = await prisma.client.findUniqueOrThrow({
+    where: { id },
+    include: {
+      memberships: { orderBy: { endDate: "desc" }, include: { plan: true } },
+      payments: { orderBy: { createdAt: "desc" }, take: 50 },
+    },
+  });
+
+  res.json(withState(client));
+});
+
+// POST /api/clients  (dar de alta)
+router.post("/", async (req, res) => {
+  const { consentGiven, ...data } = clientSchema.parse(req.body);
+
+  const client = await prisma.client.create({
+    data: { ...data, consentGivenAt: consentGiven ? new Date() : null },
+  });
+
+  res.status(201).json(client);
+});
+
+// PUT /api/clients/12
+router.put("/:id", async (req, res) => {
+  const id = idParam.parse(req.params.id);
+  const { consentGiven, ...data } = clientSchema.parse(req.body);
+
+  const existing = await prisma.client.findUniqueOrThrow({ where: { id } });
+
+  // Si marcan el consentimiento y no estaba dado, guardamos la fecha de hoy
+  let consentGivenAt = existing.consentGivenAt;
+  if (consentGiven === true && !consentGivenAt) consentGivenAt = new Date();
+  if (consentGiven === false) consentGivenAt = null;
+
+  const client = await prisma.client.update({ where: { id }, data: { ...data, consentGivenAt } });
+  res.json(client);
+});
+
+// PATCH /api/clients/12/status  (dar de baja o reactivar)
+router.patch("/:id/status", async (req, res) => {
+  const id = idParam.parse(req.params.id);
+  const { status } = z.object({ status: z.enum(["ACTIVE", "INACTIVE"]) }).parse(req.body);
+
+  const client = await prisma.client.update({ where: { id }, data: { status } });
+  res.json(client);
+});
+
+// DELETE /api/clients/12
+// Borra al cliente y todo lo suyo (pagos, membresías...). Pensado para el
+// derecho de supresión del RGPD; para el día a día usa "dar de baja".
+router.delete("/:id", async (req, res) => {
+  const id = idParam.parse(req.params.id);
+  await prisma.client.delete({ where: { id } });
+  res.status(204).end();
+});
+
+export default router;

@@ -1,0 +1,82 @@
+import { Router } from "express";
+import { z } from "zod";
+import { prisma } from "../prisma";
+import { toDateOnly } from "../utils/dates";
+import { calculateMembershipDates } from "../utils/memberships";
+import { idParam, optionalDate, paymentMethod } from "../utils/validation";
+
+const router = Router();
+
+const membershipSchema = z.object({
+  clientId: z.coerce.number().int().positive(),
+  planId: z.coerce.number().int().positive(),
+  startDate: optionalDate, // si no se indica, se calcula automáticamente
+  // Si se envía, además de la membresía se registra el pago del plan
+  payment: z
+    .object({
+      method: paymentMethod,
+      status: z.enum(["PAID", "PENDING"]),
+    })
+    .optional(),
+});
+
+// POST /api/memberships  (asignar o renovar un plan a un cliente)
+router.post("/", async (req, res) => {
+  const { clientId, planId, startDate: requestedStart, payment } = membershipSchema.parse(req.body);
+
+  const plan = await prisma.plan.findUniqueOrThrow({ where: { id: planId } });
+  if (!plan.active) {
+    res.status(400).json({ error: "Este plan está desactivado" });
+    return;
+  }
+
+  const lastMembership = await prisma.membership.findFirst({
+    where: { clientId },
+    orderBy: { endDate: "desc" },
+  });
+
+  const { startDate, endDate } = calculateMembershipDates(
+    plan.durationDays,
+    lastMembership?.endDate ?? null,
+    requestedStart ? toDateOnly(requestedStart) : undefined,
+  );
+
+  // Todo o nada: si falla algo, no se guarda ni la membresía ni el pago
+  const membership = await prisma.$transaction(async (tx) => {
+    // Si el cliente estaba de baja, al contratar un plan vuelve a estar activo
+    // (y si el cliente no existe, esto lanza el error 404)
+    await tx.client.update({ where: { id: clientId }, data: { status: "ACTIVE" } });
+
+    const created = await tx.membership.create({
+      data: { clientId, planId, startDate, endDate },
+      include: { plan: true },
+    });
+
+    if (payment) {
+      await tx.payment.create({
+        data: {
+          clientId,
+          membershipId: created.id,
+          amount: plan.price,
+          method: payment.method,
+          status: payment.status,
+          concept: `Cuota ${plan.name}`,
+          paidAt: payment.status === "PAID" ? new Date() : null,
+        },
+      });
+    }
+
+    return created;
+  });
+
+  res.status(201).json(membership);
+});
+
+// DELETE /api/memberships/5  (para corregir un error al asignar un plan)
+router.delete("/:id", async (req, res) => {
+  const id = idParam.parse(req.params.id);
+  await prisma.membership.delete({ where: { id } });
+  res.status(204).end();
+});
+
+export default router;

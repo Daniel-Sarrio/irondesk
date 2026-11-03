@@ -1,0 +1,32 @@
+# Solo la base de datos PostgreSQL de IronDesk (para desarrollo).
+# El backend y el frontend se ejecutan con npm en tu ordenador.
+#
+# Cómo evitar líos con tus otros proyectos de Docker:
+#  - "name" aísla este proyecto: sus contenedores, su red y su volumen
+#    no se mezclan con los de otros docker-compose.
+#  - El puerto de TU ORDENADOR es el 5433. Solo un programa puede usar
+#    un puerto a la vez, así que cada proyecto debe tener uno distinto.
+#  - Los datos viven en un volumen propio (irondesk_pgdata).
+name: irondesk
+
+services:
+  db:
+    image: postgres:16
+    container_name: irondesk-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: irondesk
+      POSTGRES_PASSWORD: irondesk # solo para desarrollo; en producción se cambia
+      POSTGRES_DB: irondesk
+    ports:
+      - "5433:5432" # puerto-de-tu-pc : puerto-dentro-del-contenedor
+    volumes:
+      - irondesk_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U irondesk -d irondesk"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  irondesk_pgdata:

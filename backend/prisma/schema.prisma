@@ -1,0 +1,210 @@
+// Esquema de datos de IronDesk (nombre provisional)
+// Pensado para UN gimnasio. Todos los usuarios son administradores.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------- Enums ----------
+
+// Solo guarda si el cliente está dado de baja. Que su membresía esté vigente
+// o caducada NO se guarda aquí: se calcula a partir de Membership.endDate.
+enum ClientStatus {
+  ACTIVE
+  INACTIVE  // dado de baja
+}
+
+enum PaymentMethod {
+  CASH
+  CARD
+  TRANSFER
+}
+
+enum PaymentStatus {
+  PAID
+  PENDING
+}
+
+// ---------- Administradores y configuración ----------
+
+model Admin {
+  id           Int           @id @default(autoincrement())
+  name         String
+  email        String        @unique
+  passwordHash String
+  createdAt    DateTime      @default(now())
+  closings     CashClosing[]
+}
+
+// Siempre habrá una sola fila (id = 1) con los datos del gimnasio
+model GymSettings {
+  id       Int     @id @default(1)
+  name     String
+  address  String?
+  phone    String?
+  email    String?
+  currency String  @default("EUR")
+}
+
+// ---------- Clientes, planes y membresías ----------
+
+model Plan {
+  id           Int          @id @default(autoincrement())
+  name         String
+  description  String?
+  price        Decimal      @db.Decimal(10, 2)
+  durationDays Int          // 30 = mensual, 90 = trimestral, 365 = anual...
+  active       Boolean      @default(true)
+  memberships  Membership[]
+}
+
+model Client {
+  id              Int           @id @default(autoincrement())
+  memberNumber    Int           @unique @default(autoincrement()) // nº de socio
+  firstName       String
+  lastName        String
+  email           String?
+  phone           String?
+  dni             String?
+  birthDate       DateTime?
+  status          ClientStatus  @default(ACTIVE)
+  joinedAt        DateTime      @default(now()) // cuándo se dio de alta
+  notes           String?
+  consentGivenAt  DateTime?     // consentimiento RGPD
+  memberships     Membership[]
+  payments        Payment[]
+  routines        Routine[]
+  sales           Sale[]
+  measurements    BodyMeasurement[]
+
+  @@index([lastName, firstName])
+}
+
+// Cada vez que un cliente contrata (o renueva) un plan se crea una membresía.
+// La caducidad se calcula con endDate.
+model Membership {
+  id        Int       @id @default(autoincrement())
+  clientId  Int
+  planId    Int
+  startDate DateTime
+  endDate   DateTime
+  createdAt DateTime  @default(now())
+  client    Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  plan      Plan      @relation(fields: [planId], references: [id])
+  payments  Payment[]
+
+  @@index([endDate])
+}
+
+// ---------- Pagos ----------
+
+model Payment {
+  id           Int           @id @default(autoincrement())
+  clientId     Int
+  membershipId Int?
+  amount       Decimal       @db.Decimal(10, 2)
+  method       PaymentMethod
+  status       PaymentStatus @default(PAID)
+  concept      String?
+  createdAt    DateTime      @default(now())
+  paidAt       DateTime?
+  client       Client        @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  membership   Membership?   @relation(fields: [membershipId], references: [id])
+
+  @@index([createdAt])
+}
+
+// ---------- Entrenamientos (opcional por cliente) ----------
+
+model Routine {
+  id        Int               @id @default(autoincrement())
+  clientId  Int
+  name      String
+  notes     String?
+  active    Boolean           @default(true)
+  createdAt DateTime          @default(now())
+  client    Client            @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  exercises RoutineExercise[]
+}
+
+model RoutineExercise {
+  id        Int     @id @default(autoincrement())
+  routineId Int
+  day       String  // "Día 1", "Lunes", "Pierna"...
+  name      String
+  sets      Int
+  reps      String  // texto para permitir "8-10" o "al fallo"
+  notes     String?
+  position  Int     @default(0)
+  routine   Routine @relation(fields: [routineId], references: [id], onDelete: Cascade)
+}
+
+// ---------- Inventario y ventas ----------
+
+model Product {
+  id        Int        @id @default(autoincrement())
+  name      String
+  category  String?    // "Suplementos", "Bebidas"...
+  price     Decimal    @db.Decimal(10, 2)
+  stock     Int        @default(0)
+  minStock  Int        @default(0) // por debajo de esto salta el aviso
+  active    Boolean    @default(true)
+  saleItems SaleItem[]
+}
+
+model Sale {
+  id        Int           @id @default(autoincrement())
+  clientId  Int?          // opcional: venta a alguien que no es socio
+  total     Decimal       @db.Decimal(10, 2)
+  method    PaymentMethod
+  createdAt DateTime      @default(now())
+  client    Client?       @relation(fields: [clientId], references: [id])
+  items     SaleItem[]
+
+  @@index([createdAt])
+}
+
+model SaleItem {
+  id        Int     @id @default(autoincrement())
+  saleId    Int
+  productId Int
+  quantity  Int
+  unitPrice Decimal @db.Decimal(10, 2) // precio en el momento de la venta
+  sale      Sale    @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  product   Product @relation(fields: [productId], references: [id])
+}
+
+// ---------- Seguimiento de progreso ----------
+
+model BodyMeasurement {
+  id         Int      @id @default(autoincrement())
+  clientId   Int
+  date       DateTime @default(now())
+  weightKg   Decimal? @db.Decimal(5, 2)
+  heightCm   Int?
+  bodyFatPct Decimal? @db.Decimal(4, 1)
+  notes      String?
+  client     Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@index([clientId, date])
+}
+
+// ---------- Cierre de caja ----------
+
+model CashClosing {
+  id             Int           @id @default(autoincrement())
+  date           DateTime      @unique @db.Date // un cierre por día
+  expectedCash   Decimal       @db.Decimal(10, 2) // lo que dice la app
+  expectedCard   Decimal       @db.Decimal(10, 2)
+  expectedTransfer Decimal     @db.Decimal(10, 2)
+  countedCash    Decimal       @db.Decimal(10, 2) // lo que hay realmente en la caja
+  notes          String?
+  closedAt       DateTime      @default(now())
+  adminId        Int
+  admin          Admin         @relation(fields: [adminId], references: [id])
+}

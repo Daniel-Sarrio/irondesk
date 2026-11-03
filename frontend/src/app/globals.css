@@ -1,0 +1,66 @@
+@import "tailwindcss";
+
+/*
+  Paleta tomada del propio gimnasio:
+  - suelo: la goma verde oscura del suelo (barra lateral y botones principales)
+  - tiza y papel: el fondo y las hojas del registro
+  - hierro: el azul del disco de 20 kg, solo para enlaces y foco
+  - verde / amarillo / rojo / gris: los estados, como discos de pesas
+*/
+@theme {
+  --font-sans: "Barlow", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Barlow Condensed", "Barlow", ui-sans-serif, system-ui, sans-serif;
+
+  --color-suelo: #1d2b27;
+  --color-suelo-claro: #2c403a;
+  --color-suelo-texto: #cfd8d3;
+  --color-tiza: #eef0ed;
+  --color-papel: #ffffff;
+  --color-linea: #d3d9d4;
+  --color-tinta: #1f2a26;
+  --color-tinta-suave: #596660;
+  --color-hierro: #2456c9;
+
+  --color-verde: #2f8f58;
+  --color-verde-tinta: #1d6a3e;
+  --color-verde-suave: #e0f0e6;
+  --color-amarillo: #dfa21f;
+  --color-amarillo-tinta: #6b4a08;
+  --color-amarillo-suave: #faefcf;
+  --color-rojo: #c4443a;
+  --color-rojo-tinta: #8f2a22;
+  --color-rojo-suave: #f7dfdb;
+  --color-gris: #8f9b95;
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+  }
+
+  body {
+    background-color: var(--color-tiza);
+    color: var(--color-tinta);
+    font-family: var(--font-sans);
+    font-size: 1.0625rem;
+    line-height: 1.45;
+    font-variant-numeric: tabular-nums;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-hierro);
+    outline-offset: 2px;
+  }
+}
+
+/* Disco de pesas: un círculo con el agujero central. Toma el color del texto. */
+.plate {
+  display: inline-block;
+  flex: none;
+  width: 0.85rem;
+  height: 0.85rem;
+  border-radius: 9999px;
+  background-color: currentColor;
+  -webkit-mask: radial-gradient(circle at center, transparent 0 19%, #000 20%);
+  mask: radial-gradient(circle at center, transparent 0 19%, #000 20%);
+}

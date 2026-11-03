@@ -1,0 +1,70 @@
+import type { ClientState, PaymentMethod, Tone } from "./types";
+
+// Fechas de calendario (inicio y fin de membresías, nacimiento): se guardan
+// a las 00:00 UTC, así que se muestran en UTC para que no cambien de día.
+const calendarDate = new Intl.DateTimeFormat("es-ES", {
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+// Momentos concretos (cuándo se registró un pago): en la hora local del navegador
+const timestamp = new Intl.DateTimeFormat("es-ES", {
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+});
+
+const money = new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR" });
+
+export function formatDate(iso: string | null | undefined): string {
+  return iso ? calendarDate.format(new Date(iso)) : "—";
+}
+
+export function formatTimestamp(iso: string | null | undefined): string {
+  return iso ? timestamp.format(new Date(iso)) : "—";
+}
+
+export function formatMoney(value: string | number): string {
+  return money.format(Number(value));
+}
+
+export function todayLong(): string {
+  const text = new Intl.DateTimeFormat("es-ES", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  }).format(new Date());
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+// Días que faltan para una fecha (negativo si ya pasó)
+export function daysUntil(iso: string): number {
+  const now = new Date();
+  const todayUtc = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.round((new Date(iso).getTime() - todayUtc) / 86_400_000);
+}
+
+export function describeRemaining(endDate: string): string {
+  const days = daysUntil(endDate);
+  if (days > 1) return `Quedan ${days} días`;
+  if (days === 1) return "Queda 1 día";
+  if (days === 0) return "Caduca hoy";
+  if (days === -1) return "Caducó ayer";
+  return `Caducó hace ${-days} días`;
+}
+
+export const methodLabel: Record<PaymentMethod, string> = {
+  CASH: "Efectivo",
+  CARD: "Tarjeta",
+  TRANSFER: "Transferencia",
+};
+
+export const stateInfo: Record<ClientState, { label: string; tone: Tone }> = {
+  active: { label: "Activo", tone: "ok" },
+  expiring: { label: "Por caducar", tone: "warn" },
+  expired: { label: "Caducado", tone: "bad" },
+  none: { label: "Sin plan", tone: "neutral" },
+  inactive: { label: "De baja", tone: "neutral" },
+};
