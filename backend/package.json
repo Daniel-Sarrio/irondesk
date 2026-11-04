@@ -9,7 +9,8 @@
     "db:migrate": "prisma migrate dev",
     "db:seed": "tsx --env-file=.env prisma/seed.ts",
     "db:seed:demo": "tsx --env-file=.env prisma/seed.ts --demo",
-    "db:studio": "prisma studio"
+    "db:studio": "prisma studio",
+    "test": "tsx --env-file=.env --test test/*.test.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.0.0",
