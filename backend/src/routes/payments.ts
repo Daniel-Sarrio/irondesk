@@ -59,13 +59,21 @@ router.post("/", async (req, res) => {
 router.patch("/:id/pay", async (req, res) => {
   const id = idParam.parse(req.params.id);
   const { method } = z.object({ method: paymentMethod.optional() }).parse(req.body ?? {});
+  await prisma.payment.findUniqueOrThrow({ where: { id } }); // 404 si no existe
 
-  const payment = await prisma.payment.update({
-    where: { id },
+  // Solo si sigue pendiente. Con el estado dentro del "where", la comprobación
+  // y el cambio son una sola operación: aunque lleguen dos clics a la vez,
+  // solo uno cobra y el otro recibe el aviso.
+  const { count } = await prisma.payment.updateMany({
+    where: { id, status: "PENDING" },
     data: { status: "PAID", paidAt: new Date(), ...(method && { method }) },
   });
+  if (count === 0) {
+    res.status(409).json({ error: "Este pago ya estaba cobrado." });
+    return;
+  }
 
-  res.json(payment);
+  res.json(await prisma.payment.findUniqueOrThrow({ where: { id } }));
 });
 
 // PATCH /api/payments/8/unpay  (deshacer un cobro marcado por error: vuelve a pendiente)
@@ -77,17 +85,22 @@ router.patch("/:id/unpay", async (req, res) => {
   });
 
   // Un pago pendiente de un plan siempre vale el precio actual del plan
-  // (ver PUT /api/plans/:id), así que al volver a pendiente se actualiza también
-  const payment = await prisma.payment.update({
-    where: { id },
+  // (ver PUT /api/plans/:id), así que al volver a pendiente se actualiza también.
+  // Igual que al cobrar: solo si sigue cobrado.
+  const { count } = await prisma.payment.updateMany({
+    where: { id, status: "PAID" },
     data: {
       status: "PENDING",
       paidAt: null,
       ...(existing.membership && { amount: existing.membership.plan.price }),
     },
   });
+  if (count === 0) {
+    res.status(409).json({ error: "Este pago ya estaba pendiente." });
+    return;
+  }
 
-  res.json(payment);
+  res.json(await prisma.payment.findUniqueOrThrow({ where: { id } }));
 });
 
 // DELETE /api/payments/8  (para corregir un error de registro)
