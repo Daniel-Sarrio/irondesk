@@ -33,6 +33,11 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
     res.status(409).json({ error: "Ya existe un registro con esos datos" });
     return;
   }
+  // Se apunta a algo que no existe (por ejemplo, un pago para un cliente borrado)
+  if (code === "P2003") {
+    res.status(400).json({ error: "El cliente o el registro relacionado ya no existe. Recarga la página." });
+    return;
+  }
 
   console.error(err);
   res.status(500).json({ error: "Error interno del servidor" });
