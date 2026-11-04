@@ -16,6 +16,7 @@ import {
 import type { ClientDetail } from "@/lib/types";
 import { ClientForm } from "@/components/ClientForm";
 import { MembershipForm } from "@/components/MembershipForm";
+import { PaymentActions } from "@/components/PaymentActions";
 import {
   Button,
   buttonClass,
@@ -182,11 +183,14 @@ export default function ClienteDetallePage() {
                   </td>
                   <td className={`${td} text-right font-medium`}>{formatMoney(payment.amount)}</td>
                   <td className={`${td} text-right`}>
-                    {payment.status === "PENDING" && (
-                      <Button size="sm" variant="secondary" onClick={() => run(() => api.patch(`/payments/${payment.id}/pay`))}>
-                        Cobrar
-                      </Button>
-                    )}
+                    <PaymentActions
+                      payment={payment}
+                      onDone={() => {
+                        setActionError(null);
+                        reload();
+                      }}
+                      onError={setActionError}
+                    />
                   </td>
                 </tr>
               ))}

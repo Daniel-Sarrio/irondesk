@@ -7,6 +7,7 @@ import { api } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
 import { formatMoney, formatTimestamp, methodLabel } from "@/lib/format";
 import type { Client, Payment, PaymentMethod } from "@/lib/types";
+import { PaymentActions } from "@/components/PaymentActions";
 import {
   Button,
   Choice,
@@ -38,26 +39,6 @@ export default function PagosPage() {
   const [actionError, setActionError] = useState<string | null>(null);
 
   const { data: payments, error, reload } = useApi<Payment[]>(`/payments${status ? `?status=${status}` : ""}`);
-
-  async function run(action: () => Promise<unknown>) {
-    setActionError(null);
-    try {
-      await action();
-      reload();
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : "Ha ocurrido un error inesperado");
-    }
-  }
-
-  function unpay(payment: Payment) {
-    if (!window.confirm("¿Deshacer este cobro? El pago volverá a quedar pendiente.")) return;
-    return run(() => api.patch(`/payments/${payment.id}/unpay`));
-  }
-
-  function remove(payment: Payment) {
-    if (!window.confirm("¿Borrar este pago? Úsalo solo para corregir un error de registro.")) return;
-    return run(() => api.delete(`/payments/${payment.id}`));
-  }
 
   const total = (wanted: Payment["status"]) =>
     (payments ?? []).filter((p) => p.status === wanted).reduce((sum, p) => sum + Number(p.amount), 0);
@@ -142,28 +123,14 @@ export default function PagosPage() {
                   </td>
                   <td className={`${td} text-right font-medium`}>{formatMoney(payment.amount)}</td>
                   <td className={`${td} text-right`}>
-                    <div className="flex justify-end gap-2">
-                      {payment.status === "PENDING" && (
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          onClick={() => run(() => api.patch(`/payments/${payment.id}/pay`))}
-                        >
-                          Cobrar
-                        </Button>
-                      )}
-                      {payment.status === "PAID" && (
-                        <Button size="sm" variant="secondary" onClick={() => unpay(payment)}>
-                          Deshacer cobro
-                        </Button>
-                      )}
-                      {/* El pago de un plan no se borra: así nunca queda un plan sin su pago */}
-                      {!payment.membershipId && (
-                        <Button size="sm" variant="danger" onClick={() => remove(payment)}>
-                          Borrar
-                        </Button>
-                      )}
-                    </div>
+                    <PaymentActions
+                      payment={payment}
+                      onDone={() => {
+                        setActionError(null);
+                        reload();
+                      }}
+                      onError={setActionError}
+                    />
                   </td>
                 </tr>
               ))}
