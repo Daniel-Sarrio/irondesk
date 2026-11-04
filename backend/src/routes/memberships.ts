@@ -72,6 +72,39 @@ router.post("/", async (req, res) => {
   res.status(201).json(membership);
 });
 
+// POST /api/memberships/5/payment  (registrar el pago de un plan que se asignó sin pago)
+// Queda ligado al plan como cualquier otro: sigue su precio mientras esté
+// pendiente y no se puede borrar.
+router.post("/:id/payment", async (req, res) => {
+  const id = idParam.parse(req.params.id);
+  const { method, status } = z
+    .object({ method: paymentMethod, status: z.enum(["PAID", "PENDING"]) })
+    .parse(req.body);
+
+  const membership = await prisma.membership.findUniqueOrThrow({
+    where: { id },
+    include: { plan: true, _count: { select: { payments: true } } },
+  });
+  if (membership._count.payments > 0) {
+    res.status(409).json({ error: "Este plan ya tiene su pago registrado." });
+    return;
+  }
+
+  const payment = await prisma.payment.create({
+    data: {
+      clientId: membership.clientId,
+      membershipId: membership.id,
+      amount: membership.plan.price,
+      method,
+      status,
+      concept: `Cuota ${membership.plan.name}`,
+      paidAt: status === "PAID" ? new Date() : null,
+    },
+  });
+
+  res.status(201).json(payment);
+});
+
 // DELETE /api/memberships/5  (para corregir un error al asignar un plan)
 // Se borra junto con su pago pendiente, para que no quede una deuda de un
 // plan que ya no tiene. Si el pago ya está cobrado, primero hay que deshacer

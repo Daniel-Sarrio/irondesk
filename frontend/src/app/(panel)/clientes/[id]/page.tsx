@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
+import type { FormEvent } from "react";
 import { api } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
 import {
@@ -13,17 +14,20 @@ import {
   methodLabel,
   stateInfo,
 } from "@/lib/format";
-import type { ClientDetail, Membership } from "@/lib/types";
+import type { ClientDetail, Membership, PaymentMethod, PaymentStatus } from "@/lib/types";
 import { ClientForm } from "@/components/ClientForm";
 import { MembershipForm } from "@/components/MembershipForm";
 import { PaymentActions } from "@/components/PaymentActions";
 import {
   Button,
   buttonClass,
+  Choice,
   EmptyState,
   ErrorNote,
+  Field,
   Loading,
   Modal,
+  Select,
   sectionTitle,
   Status,
   TableWrap,
@@ -36,6 +40,7 @@ export default function ClienteDetallePage() {
   const router = useRouter();
   const { data: client, error, reload } = useApi<ClientDetail>(`/clients/${id}`);
   const [modal, setModal] = useState<"edit" | "plan" | null>(null);
+  const [payingFor, setPayingFor] = useState<Membership | null>(null); // plan al que se registra el cobro
   const [actionError, setActionError] = useState<string | null>(null);
 
   if (error) {
@@ -52,6 +57,10 @@ export default function ClienteDetallePage() {
 
   const current = client.memberships[0];
   const state = stateInfo[client.state];
+
+  // Un plan asignado con "No registrar el pago" no tiene ningún pago ligado
+  const hasPayment = (membership: Membership) =>
+    client.payments.some((payment) => payment.membershipId === membership.id);
 
   // Ejecuta una acción y recarga la ficha; si falla, muestra el motivo
   async function run(action: () => Promise<unknown>) {
@@ -129,9 +138,16 @@ export default function ClienteDetallePage() {
                 <span className="font-medium">{describeRemaining(current.endDate)}.</span>
               </p>
             </div>
-            <Button size="sm" variant="danger" onClick={() => removeMembership(current)}>
-              Quitar plan
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              {!hasPayment(current) && (
+                <Button size="sm" variant="secondary" onClick={() => setPayingFor(current)}>
+                  Registrar cobro
+                </Button>
+              )}
+              <Button size="sm" variant="danger" onClick={() => removeMembership(current)}>
+                Quitar plan
+              </Button>
+            </div>
           </div>
         ) : (
           <div className="mt-2">
@@ -233,9 +249,16 @@ export default function ClienteDetallePage() {
                   <td className={td}>{formatDate(membership.startDate)}</td>
                   <td className={td}>{formatDate(membership.endDate)}</td>
                   <td className={`${td} text-right`}>
-                    <Button size="sm" variant="danger" onClick={() => removeMembership(membership)}>
-                      Quitar
-                    </Button>
+                    <div className="flex justify-end gap-2">
+                      {!hasPayment(membership) && (
+                        <Button size="sm" variant="secondary" onClick={() => setPayingFor(membership)}>
+                          Registrar cobro
+                        </Button>
+                      )}
+                      <Button size="sm" variant="danger" onClick={() => removeMembership(membership)}>
+                        Quitar
+                      </Button>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -291,7 +314,93 @@ export default function ClienteDetallePage() {
           />
         </Modal>
       )}
+
+      {payingFor && (
+        <Modal title="Registrar cobro del plan" onClose={() => setPayingFor(null)}>
+          <MembershipPaymentForm
+            membership={payingFor}
+            onCancel={() => setPayingFor(null)}
+            onSaved={() => {
+              setPayingFor(null);
+              reload();
+            }}
+          />
+        </Modal>
+      )}
     </>
+  );
+}
+
+// Registra el pago de un plan que se asignó sin pago. El importe es el precio
+// actual del plan (lo pone el backend).
+function MembershipPaymentForm({
+  membership,
+  onSaved,
+  onCancel,
+}: {
+  membership: Membership;
+  onSaved: () => void;
+  onCancel: () => void;
+}) {
+  const [status, setStatus] = useState<PaymentStatus>("PAID");
+  const [method, setMethod] = useState<PaymentMethod>("CASH");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function onSubmit(event: FormEvent) {
+    event.preventDefault();
+    setSaving(true);
+    setError(null);
+    try {
+      await api.post(`/memberships/${membership.id}/payment`, { method, status });
+      onSaved();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Ha ocurrido un error inesperado");
+      setSaving(false);
+    }
+  }
+
+  return (
+    <form onSubmit={onSubmit} className="space-y-4">
+      <p>
+        Plan {membership.plan.name} del {formatDate(membership.startDate)} al {formatDate(membership.endDate)}:{" "}
+        <span className="font-medium">{formatMoney(membership.plan.price)}</span>
+      </p>
+
+      <fieldset>
+        <legend className="mb-1 text-sm font-medium">Estado</legend>
+        <div className="space-y-1">
+          <Choice name="status" label="Cobrado ahora" checked={status === "PAID"} onChange={() => setStatus("PAID")} />
+          <Choice
+            name="status"
+            label="Pendiente de pago"
+            checked={status === "PENDING"}
+            onChange={() => setStatus("PENDING")}
+          />
+        </div>
+      </fieldset>
+
+      <Field label={status === "PAID" ? "Forma de pago" : "Forma de pago prevista"}>
+        <Select value={method} onChange={(e) => setMethod(e.target.value as PaymentMethod)}>
+          {(Object.keys(methodLabel) as PaymentMethod[]).map((key) => (
+            <option key={key} value={key}>
+              {methodLabel[key]}
+            </option>
+          ))}
+        </Select>
+      </Field>
+
+      {error && <ErrorNote message={error} />}
+
+      <div className="flex justify-end gap-2 pt-2">
+        <Button variant="secondary" onClick={onCancel}>
+          Cancelar
+        </Button>
+        <Button type="submit" disabled={saving}>
+          {saving ? "Guardando…" : "Registrar cobro"}
+        </Button>
+      </div>
+    </form>
   );
 }
 
