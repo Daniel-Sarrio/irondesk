@@ -28,10 +28,23 @@ router.post("/", async (req, res) => {
   res.status(201).json(plan);
 });
 
+// Si cambia el precio, lo que deben los clientes de este plan cambia con él:
+// los pagos PENDIENTES de sus membresías pasan al precio nuevo. Los pagos ya
+// cobrados no se tocan, porque reflejan lo que se cobró de verdad.
 router.put("/:id", async (req, res) => {
   const id = idParam.parse(req.params.id);
   const data = planSchema.parse(req.body);
-  const plan = await prisma.plan.update({ where: { id }, data });
+
+  // Todo o nada: el plan y sus pagos pendientes se actualizan juntos
+  const plan = await prisma.$transaction(async (tx) => {
+    const updated = await tx.plan.update({ where: { id }, data });
+    await tx.payment.updateMany({
+      where: { status: "PENDING", membership: { planId: id } },
+      data: { amount: updated.price },
+    });
+    return updated;
+  });
+
   res.json(plan);
 });
 

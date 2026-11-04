@@ -201,7 +201,11 @@ function PlanForm({ plan, onSaved, onCancel }: { plan?: Plan; onSaved: () => voi
         <Input value={form.description} onChange={(e) => set("description", e.target.value)} />
       </Field>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Precio (€)" error={fieldErrors.price}>
+        <Field
+          label="Precio (€)"
+          error={fieldErrors.price}
+          hint={plan ? "Los pagos pendientes de este plan pasarán al precio nuevo." : undefined}
+        >
           <Input
             type="number"
             required
