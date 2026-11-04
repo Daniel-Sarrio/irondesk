@@ -73,9 +73,23 @@ router.post("/", async (req, res) => {
 });
 
 // DELETE /api/memberships/5  (para corregir un error al asignar un plan)
+// Se borra junto con su pago pendiente, para que no quede una deuda de un
+// plan que ya no tiene. Si el pago ya está cobrado, primero hay que deshacer
+// el cobro: así nunca desaparece dinero cobrado sin que nadie se dé cuenta.
 router.delete("/:id", async (req, res) => {
   const id = idParam.parse(req.params.id);
-  await prisma.membership.delete({ where: { id } });
+  await prisma.membership.findUniqueOrThrow({ where: { id } });
+
+  const paid = await prisma.payment.count({ where: { membershipId: id, status: "PAID" } });
+  if (paid > 0) {
+    res.status(409).json({ error: "Este plan tiene un pago cobrado. Deshaz el cobro antes de quitar el plan." });
+    return;
+  }
+
+  await prisma.$transaction([
+    prisma.payment.deleteMany({ where: { membershipId: id } }),
+    prisma.membership.delete({ where: { id } }),
+  ]);
   res.status(204).end();
 });
 

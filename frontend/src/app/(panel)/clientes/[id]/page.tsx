@@ -13,7 +13,7 @@ import {
   methodLabel,
   stateInfo,
 } from "@/lib/format";
-import type { ClientDetail } from "@/lib/types";
+import type { ClientDetail, Membership } from "@/lib/types";
 import { ClientForm } from "@/components/ClientForm";
 import { MembershipForm } from "@/components/MembershipForm";
 import { PaymentActions } from "@/components/PaymentActions";
@@ -62,6 +62,14 @@ export default function ClienteDetallePage() {
     } catch (err) {
       setActionError(err instanceof Error ? err.message : "Ha ocurrido un error inesperado");
     }
+  }
+
+  function removeMembership(membership: Membership) {
+    const sure = window.confirm(
+      `¿Quitar el plan ${membership.plan.name} del ${formatDate(membership.startDate)} al ${formatDate(membership.endDate)}?\n\nÚsalo solo si se asignó por error. Su pago pendiente también se borrará.`,
+    );
+    if (!sure) return;
+    return run(() => api.delete(`/memberships/${membership.id}`));
   }
 
   async function remove() {
@@ -113,12 +121,17 @@ export default function ClienteDetallePage() {
       <section>
         <h2 className={sectionTitle}>Plan actual</h2>
         {current ? (
-          <div className="mt-2 rounded-[4px] border border-linea bg-papel px-5 py-4">
-            <p className="font-display text-3xl font-semibold leading-tight">{current.plan.name}</p>
-            <p className="mt-1">
-              Válido del {formatDate(current.startDate)} al {formatDate(current.endDate)}.{" "}
-              <span className="font-medium">{describeRemaining(current.endDate)}.</span>
-            </p>
+          <div className="mt-2 flex flex-wrap items-start justify-between gap-4 rounded-[4px] border border-linea bg-papel px-5 py-4">
+            <div>
+              <p className="font-display text-3xl font-semibold leading-tight">{current.plan.name}</p>
+              <p className="mt-1">
+                Válido del {formatDate(current.startDate)} al {formatDate(current.endDate)}.{" "}
+                <span className="font-medium">{describeRemaining(current.endDate)}.</span>
+              </p>
+            </div>
+            <Button size="sm" variant="danger" onClick={() => removeMembership(current)}>
+              Quitar plan
+            </Button>
           </div>
         ) : (
           <div className="mt-2">
@@ -208,6 +221,9 @@ export default function ClienteDetallePage() {
                 <th className={th}>Plan</th>
                 <th className={th}>Desde</th>
                 <th className={th}>Hasta</th>
+                <th className={th}>
+                  <span className="sr-only">Acciones</span>
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -216,6 +232,11 @@ export default function ClienteDetallePage() {
                   <td className={td}>{membership.plan.name}</td>
                   <td className={td}>{formatDate(membership.startDate)}</td>
                   <td className={td}>{formatDate(membership.endDate)}</td>
+                  <td className={`${td} text-right`}>
+                    <Button size="sm" variant="danger" onClick={() => removeMembership(membership)}>
+                      Quitar
+                    </Button>
+                  </td>
                 </tr>
               ))}
             </tbody>
