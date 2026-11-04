@@ -68,9 +68,40 @@ router.patch("/:id/pay", async (req, res) => {
   res.json(payment);
 });
 
+// PATCH /api/payments/8/unpay  (deshacer un cobro marcado por error: vuelve a pendiente)
+router.patch("/:id/unpay", async (req, res) => {
+  const id = idParam.parse(req.params.id);
+  const existing = await prisma.payment.findUniqueOrThrow({
+    where: { id },
+    include: { membership: { include: { plan: true } } },
+  });
+
+  // Un pago pendiente de un plan siempre vale el precio actual del plan
+  // (ver PUT /api/plans/:id), así que al volver a pendiente se actualiza también
+  const payment = await prisma.payment.update({
+    where: { id },
+    data: {
+      status: "PENDING",
+      paidAt: null,
+      ...(existing.membership && { amount: existing.membership.plan.price }),
+    },
+  });
+
+  res.json(payment);
+});
+
 // DELETE /api/payments/8  (para corregir un error de registro)
+// Solo los cobros sueltos. El pago de un plan no se borra: si no ha pagado,
+// se deja pendiente; así nunca queda un plan asignado sin su pago.
 router.delete("/:id", async (req, res) => {
   const id = idParam.parse(req.params.id);
+  const payment = await prisma.payment.findUniqueOrThrow({ where: { id } });
+
+  if (payment.membershipId) {
+    res.status(409).json({ error: "El pago de un plan no se puede borrar. Si no ha pagado, usa «Deshacer cobro»." });
+    return;
+  }
+
   await prisma.payment.delete({ where: { id } });
   res.status(204).end();
 });

@@ -49,6 +49,11 @@ export default function PagosPage() {
     }
   }
 
+  function unpay(payment: Payment) {
+    if (!window.confirm("¿Deshacer este cobro? El pago volverá a quedar pendiente.")) return;
+    return run(() => api.patch(`/payments/${payment.id}/unpay`));
+  }
+
   function remove(payment: Payment) {
     if (!window.confirm("¿Borrar este pago? Úsalo solo para corregir un error de registro.")) return;
     return run(() => api.delete(`/payments/${payment.id}`));
@@ -147,9 +152,17 @@ export default function PagosPage() {
                           Cobrar
                         </Button>
                       )}
-                      <Button size="sm" variant="danger" onClick={() => remove(payment)}>
-                        Borrar
-                      </Button>
+                      {payment.status === "PAID" && (
+                        <Button size="sm" variant="secondary" onClick={() => unpay(payment)}>
+                          Deshacer cobro
+                        </Button>
+                      )}
+                      {/* El pago de un plan no se borra: así nunca queda un plan sin su pago */}
+                      {!payment.membershipId && (
+                        <Button size="sm" variant="danger" onClick={() => remove(payment)}>
+                          Borrar
+                        </Button>
+                      )}
                     </div>
                   </td>
                 </tr>
