@@ -27,13 +27,29 @@ import {
   Field,
   Loading,
   Modal,
+  SectionTitle,
   Select,
-  sectionTitle,
+  card,
   Status,
   TableWrap,
   td,
   th,
+  tr,
 } from "@/components/ui";
+import {
+  IconArrowLeft,
+  IconCheck,
+  IconClock,
+  IconEdit,
+  IconIdCard,
+  IconPayments,
+  IconPlans,
+  IconPlus,
+  IconPower,
+  IconRenew,
+  IconShield,
+  IconTrash,
+} from "@/components/icons";
 
 export default function ClienteDetallePage() {
   const { id } = useParams<{ id: string }>();
@@ -48,6 +64,7 @@ export default function ClienteDetallePage() {
       <div className="space-y-4">
         <ErrorNote message={error} />
         <Link href="/clientes" className={buttonClass("link")}>
+          <IconArrowLeft />
           Volver a clientes
         </Link>
       </div>
@@ -98,6 +115,7 @@ export default function ClienteDetallePage() {
   return (
     <>
       <Link href="/clientes" className={`${buttonClass("link")} mb-4`}>
+        <IconArrowLeft />
         Volver a clientes
       </Link>
 
@@ -114,10 +132,12 @@ export default function ClienteDetallePage() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" onClick={() => setModal("edit")}>
+          <Button variant="secondary" onClick={() => setModal("edit")} icon={<IconEdit />}>
             Editar datos
           </Button>
-          <Button onClick={() => setModal("plan")}>{current ? "Renovar plan" : "Asignar plan"}</Button>
+          <Button onClick={() => setModal("plan")} icon={current ? <IconRenew /> : <IconPlus />}>
+            {current ? "Renovar plan" : "Asignar plan"}
+          </Button>
         </div>
       </header>
 
@@ -128,9 +148,9 @@ export default function ClienteDetallePage() {
       )}
 
       <section>
-        <h2 className={sectionTitle}>Plan actual</h2>
+        <SectionTitle icon={<IconPlans />}>Plan actual</SectionTitle>
         {current ? (
-          <div className="mt-2 flex flex-wrap items-start justify-between gap-4 rounded-[4px] border border-linea bg-papel px-5 py-4">
+          <div className={`${card} mt-2 flex flex-wrap items-start justify-between gap-4 border-l-4 border-l-suelo px-5 py-4`}>
             <div>
               <p className="font-display text-3xl font-semibold leading-tight">{current.plan.name}</p>
               <p className="mt-1">
@@ -140,11 +160,11 @@ export default function ClienteDetallePage() {
             </div>
             <div className="flex flex-wrap gap-2">
               {!hasPayment(current) && (
-                <Button size="sm" variant="secondary" onClick={() => setPayingFor(current)}>
+                <Button size="sm" variant="secondary" onClick={() => setPayingFor(current)} icon={<IconPayments />}>
                   Registrar cobro
                 </Button>
               )}
-              <Button size="sm" variant="danger" onClick={() => removeMembership(current)}>
+              <Button size="sm" variant="danger" onClick={() => removeMembership(current)} icon={<IconTrash />}>
                 Quitar plan
               </Button>
             </div>
@@ -153,7 +173,12 @@ export default function ClienteDetallePage() {
           <div className="mt-2">
             <EmptyState
               title="Todavía no tiene ningún plan"
-              action={<Button onClick={() => setModal("plan")}>Asignar plan</Button>}
+              icon={<IconPlans />}
+              action={
+                <Button onClick={() => setModal("plan")} icon={<IconPlus />}>
+                  Asignar plan
+                </Button>
+              }
             >
               Asígnale un plan para que empiece a contar su fecha de caducidad.
             </EmptyState>
@@ -162,8 +187,8 @@ export default function ClienteDetallePage() {
       </section>
 
       <section className="mt-10">
-        <h2 className={sectionTitle}>Datos</h2>
-        <dl className="mt-3 grid gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
+        <SectionTitle icon={<IconIdCard />}>Datos</SectionTitle>
+        <dl className={`${card} mt-3 grid gap-x-8 gap-y-4 px-5 py-4 sm:grid-cols-2 lg:grid-cols-3`}>
           <Detail label="Teléfono" value={client.phone} />
           <Detail label="Email" value={client.email} />
           <Detail label="DNI o NIE" value={client.dni} />
@@ -180,9 +205,11 @@ export default function ClienteDetallePage() {
       </section>
 
       <section className="mt-10">
-        <h2 className={`${sectionTitle} mb-3`}>Pagos</h2>
+        <SectionTitle icon={<IconPayments />} className="mb-3">
+          Pagos
+        </SectionTitle>
         {client.payments.length === 0 ? (
-          <EmptyState title="Sin pagos registrados">
+          <EmptyState title="Sin pagos registrados" icon={<IconPayments />}>
             Al asignar un plan puedes registrar el cobro en el mismo paso.
           </EmptyState>
         ) : (
@@ -201,7 +228,7 @@ export default function ClienteDetallePage() {
             </thead>
             <tbody>
               {client.payments.map((payment) => (
-                <tr key={payment.id} className="border-t border-linea">
+                <tr key={payment.id} className={tr}>
                   <td className={td}>{formatTimestamp(payment.paidAt ?? payment.createdAt)}</td>
                   <td className={td}>{payment.concept ?? "Pago"}</td>
                   <td className={td}>{methodLabel[payment.method]}</td>
@@ -230,7 +257,9 @@ export default function ClienteDetallePage() {
 
       {client.memberships.length > 1 && (
         <section className="mt-10">
-          <h2 className={`${sectionTitle} mb-3`}>Historial de planes</h2>
+          <SectionTitle icon={<IconClock />} className="mb-3">
+            Historial de planes
+          </SectionTitle>
           <TableWrap>
             <thead>
               <tr>
@@ -244,18 +273,18 @@ export default function ClienteDetallePage() {
             </thead>
             <tbody>
               {client.memberships.map((membership) => (
-                <tr key={membership.id} className="border-t border-linea">
+                <tr key={membership.id} className={tr}>
                   <td className={td}>{membership.plan.name}</td>
                   <td className={td}>{formatDate(membership.startDate)}</td>
                   <td className={td}>{formatDate(membership.endDate)}</td>
                   <td className={`${td} text-right`}>
                     <div className="flex justify-end gap-2">
                       {!hasPayment(membership) && (
-                        <Button size="sm" variant="secondary" onClick={() => setPayingFor(membership)}>
+                        <Button size="sm" variant="secondary" onClick={() => setPayingFor(membership)} icon={<IconPayments />}>
                           Registrar cobro
                         </Button>
                       )}
-                      <Button size="sm" variant="danger" onClick={() => removeMembership(membership)}>
+                      <Button size="sm" variant="danger" onClick={() => removeMembership(membership)} icon={<IconTrash />}>
                         Quitar
                       </Button>
                     </div>
@@ -268,7 +297,7 @@ export default function ClienteDetallePage() {
       )}
 
       <section className="mt-12 border-t border-linea pt-6">
-        <h2 className={sectionTitle}>Baja y borrado</h2>
+        <SectionTitle icon={<IconShield />}>Baja y borrado</SectionTitle>
         <p className="mb-3 mt-1 max-w-prose text-tinta-suave">
           Dar de baja conserva el historial del cliente. Borrar elimina todos sus datos para siempre, por ejemplo
           si pide que se supriman.
@@ -276,13 +305,14 @@ export default function ClienteDetallePage() {
         <div className="flex flex-wrap gap-2">
           <Button
             variant="secondary"
+            icon={<IconPower />}
             onClick={() =>
               run(() => api.patch(`/clients/${client.id}/status`, { status: client.status === "ACTIVE" ? "INACTIVE" : "ACTIVE" }))
             }
           >
             {client.status === "ACTIVE" ? "Dar de baja" : "Reactivar cliente"}
           </Button>
-          <Button variant="danger" onClick={remove}>
+          <Button variant="danger" onClick={remove} icon={<IconTrash />}>
             Borrar cliente y sus datos
           </Button>
         </div>
@@ -396,7 +426,7 @@ function MembershipPaymentForm({
         <Button variant="secondary" onClick={onCancel}>
           Cancelar
         </Button>
-        <Button type="submit" disabled={saving}>
+        <Button type="submit" disabled={saving} icon={<IconCheck />}>
           {saving ? "Guardando…" : "Registrar cobro"}
         </Button>
       </div>

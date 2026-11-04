@@ -23,7 +23,9 @@ import {
   TableWrap,
   td,
   th,
+  tr,
 } from "@/components/ui";
+import { IconPayments, IconPlus } from "@/components/icons";
 
 const filters = [
   { value: "", label: "Todos" },
@@ -48,7 +50,12 @@ export default function PagosPage() {
       <PageHeader
         title="Pagos"
         subtitle="Cobros de planes y otros pagos de los clientes."
-        actions={<Button onClick={() => setCreating(true)}>Registrar pago</Button>}
+        icon={<IconPayments />}
+        actions={
+          <Button onClick={() => setCreating(true)} icon={<IconPlus />}>
+            Registrar pago
+          </Button>
+        }
       />
 
       <div role="group" aria-label="Filtrar por estado" className="mb-4 flex flex-wrap gap-2">
@@ -78,6 +85,7 @@ export default function PagosPage() {
       ) : payments.length === 0 ? (
         <EmptyState
           title={status ? "No hay pagos con este estado" : "Aún no hay pagos"}
+          icon={<IconPayments />}
           action={!status && <Button onClick={() => setCreating(true)}>Registrar el primero</Button>}
         >
           {status ? "Prueba con otro filtro." : "Los cobros de planes aparecen aquí al asignarlos a un cliente."}
@@ -104,7 +112,7 @@ export default function PagosPage() {
             </thead>
             <tbody>
               {payments.map((payment) => (
-                <tr key={payment.id} className="border-t border-linea hover:bg-tiza/60">
+                <tr key={payment.id} className={tr}>
                   <td className={td}>{formatTimestamp(payment.paidAt ?? payment.createdAt)}</td>
                   <td className={td}>
                     <Link

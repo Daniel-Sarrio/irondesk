@@ -6,6 +6,7 @@ import { api } from "@/lib/api";
 import { formatMoney, methodLabel } from "@/lib/format";
 import type { Payment, PaymentMethod } from "@/lib/types";
 import { Button, ErrorNote, Field, Modal, Select } from "./ui";
+import { IconCheck, IconTrash, IconUndo } from "./icons";
 
 interface Props {
   payment: Payment;
@@ -42,34 +43,31 @@ export function PaymentActions({ payment, onDone, onError }: Props) {
   return (
     <div className="flex justify-end gap-2">
       {payment.status === "PENDING" ? (
-        <Button size="sm" variant="secondary" onClick={() => setCharging(true)}>
+        <Button size="sm" variant="secondary" onClick={() => setCharging(true)} icon={<IconCheck />}>
           Cobrar
         </Button>
       ) : (
-        <Button size="sm" variant="secondary" onClick={unpay}>
+        <Button size="sm" variant="secondary" onClick={unpay} icon={<IconUndo />}>
           Deshacer cobro
         </Button>
       )}
       {!payment.membershipId && (
-        <Button size="sm" variant="danger" onClick={remove}>
+        <Button size="sm" variant="danger" onClick={remove} icon={<IconTrash />}>
           Borrar
         </Button>
       )}
 
-      {/* text-left: la ventana está dentro de una celda alineada a la derecha */}
       {charging && (
-        <div className="text-left">
-          <Modal title="Cobrar pago" onClose={() => setCharging(false)}>
-            <ChargeForm
-              payment={payment}
-              onCancel={() => setCharging(false)}
-              onSaved={() => {
-                setCharging(false);
-                onDone();
-              }}
-            />
-          </Modal>
-        </div>
+        <Modal title="Cobrar pago" onClose={() => setCharging(false)}>
+          <ChargeForm
+            payment={payment}
+            onCancel={() => setCharging(false)}
+            onSaved={() => {
+              setCharging(false);
+              onDone();
+            }}
+          />
+        </Modal>
       )}
     </div>
   );
@@ -114,7 +112,7 @@ function ChargeForm({ payment, onSaved, onCancel }: { payment: Payment; onSaved:
         <Button variant="secondary" onClick={onCancel}>
           Cancelar
         </Button>
-        <Button type="submit" disabled={saving}>
+        <Button type="submit" disabled={saving} icon={<IconCheck />}>
           {saving ? "Cobrando…" : "Cobrar"}
         </Button>
       </div>

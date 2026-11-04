@@ -5,6 +5,7 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import { api } from "@/lib/api";
 import { Button, ErrorNote, Field, Input } from "@/components/ui";
+import { IconDumbbell, IconLogin } from "@/components/icons";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -28,12 +29,19 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center px-4 py-10">
-      <div className="w-full max-w-sm">
-        <h1 className="font-display text-5xl font-semibold tracking-tight text-suelo">IronDesk</h1>
-        <p className="mb-8 mt-1 text-tinta-suave">Socios, pagos y planes de tu gimnasio.</p>
+    <main className="login-fondo flex min-h-screen items-center justify-center px-4 py-10">
+      <div className="w-full max-w-sm animate-pop">
+        <div className="mb-8 flex items-center gap-3 text-white">
+          <span className="grid size-14 place-items-center rounded-2xl bg-white/10 shadow-hoja-alta">
+            <IconDumbbell className="size-8" />
+          </span>
+          <div>
+            <h1 className="font-display text-5xl font-semibold leading-none tracking-tight">IronDesk</h1>
+            <p className="mt-1 text-suelo-texto">Socios, pagos y planes de tu gimnasio.</p>
+          </div>
+        </div>
 
-        <form onSubmit={onSubmit} className="space-y-4 rounded-[4px] border border-linea bg-papel p-6">
+        <form onSubmit={onSubmit} className="space-y-4 rounded-xl bg-papel p-6 shadow-2xl">
           <Field label="Email">
             <Input
               type="email"
@@ -56,7 +64,7 @@ export default function LoginPage() {
 
           {error && <ErrorNote message={error} />}
 
-          <Button type="submit" className="w-full" disabled={loading}>
+          <Button type="submit" className="w-full" disabled={loading} icon={!loading && <IconLogin />}>
             {loading ? "Entrando…" : "Entrar"}
           </Button>
         </form>

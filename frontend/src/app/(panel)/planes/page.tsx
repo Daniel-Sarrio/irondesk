@@ -20,7 +20,9 @@ import {
   TableWrap,
   td,
   th,
+  tr,
 } from "@/components/ui";
+import { IconEdit, IconPlans, IconPlus, IconPower, IconTrash } from "@/components/icons";
 
 export default function PlanesPage() {
   const { data: plans, error, reload } = useApi<Plan[]>("/plans");
@@ -60,7 +62,12 @@ export default function PlanesPage() {
       <PageHeader
         title="Planes"
         subtitle="Las cuotas que ofrece el gimnasio."
-        actions={<Button onClick={() => setEditing("new")}>Crear plan</Button>}
+        icon={<IconPlans />}
+        actions={
+          <Button onClick={() => setEditing("new")} icon={<IconPlus />}>
+            Crear plan
+          </Button>
+        }
       />
 
       {actionError && (
@@ -76,7 +83,12 @@ export default function PlanesPage() {
       ) : plans.length === 0 ? (
         <EmptyState
           title="Aún no hay planes"
-          action={<Button onClick={() => setEditing("new")}>Crear el primero</Button>}
+          icon={<IconPlans />}
+          action={
+            <Button onClick={() => setEditing("new")} icon={<IconPlus />}>
+              Crear el primero
+            </Button>
+          }
         >
           Crea al menos un plan para poder asignárselo a tus clientes.
         </EmptyState>
@@ -98,7 +110,7 @@ export default function PlanesPage() {
             {plans.map((plan) => {
               const uses = plan._count?.memberships ?? 0;
               return (
-                <tr key={plan.id} className="border-t border-linea hover:bg-tiza/60">
+                <tr key={plan.id} className={tr}>
                   <td className={td}>
                     <p className="font-medium">{plan.name}</p>
                     {plan.description && <p className="text-sm text-tinta-suave">{plan.description}</p>}
@@ -111,14 +123,14 @@ export default function PlanesPage() {
                   </td>
                   <td className={`${td} text-right`}>
                     <div className="flex justify-end gap-2">
-                      <Button size="sm" variant="secondary" onClick={() => setEditing(plan)}>
+                      <Button size="sm" variant="secondary" onClick={() => setEditing(plan)} icon={<IconEdit />}>
                         Editar
                       </Button>
-                      <Button size="sm" variant="secondary" onClick={() => toggleActive(plan)}>
+                      <Button size="sm" variant="secondary" onClick={() => toggleActive(plan)} icon={<IconPower />}>
                         {plan.active ? "Desactivar" : "Activar"}
                       </Button>
                       {uses === 0 && (
-                        <Button size="sm" variant="danger" onClick={() => remove(plan)}>
+                        <Button size="sm" variant="danger" onClick={() => remove(plan)} icon={<IconTrash />}>
                           Borrar
                         </Button>
                       )}

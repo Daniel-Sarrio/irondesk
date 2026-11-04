@@ -7,7 +7,8 @@ import { useApi, useDebounce } from "@/lib/hooks";
 import { formatDate, stateInfo } from "@/lib/format";
 import type { Client } from "@/lib/types";
 import { ClientForm } from "@/components/ClientForm";
-import { Button, EmptyState, ErrorNote, Input, Loading, Modal, PageHeader, Status, TableWrap, td, th } from "@/components/ui";
+import { Button, EmptyState, ErrorNote, Input, Loading, Modal, PageHeader, Status, TableWrap, td, th, tr } from "@/components/ui";
+import { IconSearch, IconUserPlus, IconUsers } from "@/components/icons";
 
 const filters = [
   { value: "", label: "Todos" },
@@ -35,13 +36,20 @@ export default function ClientesPage() {
       <PageHeader
         title="Clientes"
         subtitle={clients ? (clients.length === 1 ? "1 cliente" : `${clients.length} clientes`) : undefined}
-        actions={<Button onClick={() => setCreating(true)}>Dar de alta</Button>}
+        icon={<IconUsers />}
+        actions={
+          <Button onClick={() => setCreating(true)} icon={<IconUserPlus />}>
+            Dar de alta
+          </Button>
+        }
       />
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <div className="w-full sm:max-w-sm">
+        <div className="relative w-full sm:max-w-sm">
+          <IconSearch className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-tinta-suave" />
           <Input
             type="search"
+            className="pl-9"
             aria-label="Buscar cliente"
             placeholder="Buscar por nombre, teléfono, DNI o nº de socio"
             value={search}
@@ -69,13 +77,18 @@ export default function ClientesPage() {
         <Loading />
       ) : clients.length === 0 ? (
         filtering ? (
-          <EmptyState title="Ningún cliente coincide">
+          <EmptyState title="Ningún cliente coincide" icon={<IconSearch />}>
             Prueba con otro nombre o quita el filtro de estado.
           </EmptyState>
         ) : (
           <EmptyState
             title="Aún no hay clientes"
-            action={<Button onClick={() => setCreating(true)}>Dar de alta al primero</Button>}
+            icon={<IconUsers />}
+            action={
+              <Button onClick={() => setCreating(true)} icon={<IconUserPlus />}>
+                Dar de alta al primero
+              </Button>
+            }
           >
             Cuando des de alta a un cliente, podrás asignarle un plan y registrar sus pagos.
           </EmptyState>
@@ -97,7 +110,7 @@ export default function ClientesPage() {
               const last = client.memberships[0];
               const state = stateInfo[client.state];
               return (
-                <tr key={client.id} className="border-t border-linea hover:bg-tiza/60">
+                <tr key={client.id} className={tr}>
                   <td className={`${td} text-tinta-suave`}>{client.memberNumber}</td>
                   <td className={td}>
                     <Link href={`/clientes/${client.id}`} className="font-medium hover:text-hierro hover:underline">

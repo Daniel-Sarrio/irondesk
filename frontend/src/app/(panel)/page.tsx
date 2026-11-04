@@ -3,19 +3,33 @@
 import Link from "next/link";
 import { useApi } from "@/lib/hooks";
 import { describeRemaining, formatDate, formatMoney, formatTimestamp, methodLabel, todayLong } from "@/lib/format";
+import type { ReactNode } from "react";
 import type { DashboardData, Payment } from "@/lib/types";
 import {
   buttonClass,
+  card,
   EmptyState,
   ErrorNote,
   Loading,
   PageHeader,
-  sectionTitle,
+  SectionTitle,
   Status,
   TableWrap,
   td,
   th,
+  tr,
 } from "@/components/ui";
+import {
+  IconBell,
+  IconCheck,
+  IconClock,
+  IconPayments,
+  IconPhone,
+  IconRenew,
+  IconToday,
+  IconUserCheck,
+  IconUserPlus,
+} from "@/components/icons";
 
 export default function HoyPage() {
   const { data, error } = useApi<DashboardData>("/dashboard");
@@ -28,21 +42,26 @@ export default function HoyPage() {
 
   return (
     <>
-      <PageHeader title="Hoy" subtitle={todayLong()} />
+      <PageHeader title="Hoy" subtitle={todayLong()} icon={<IconToday />} />
 
-      <dl className="grid grid-cols-2 divide-x divide-y divide-linea rounded-[4px] border border-linea bg-papel sm:grid-cols-4 sm:divide-y-0">
-        <Summary label="Con plan vigente" value={String(data.clients.active)} />
-        <Summary label="Con el plan caducado" value={String(data.clients.expired)} />
-        <Summary label="Altas este mes" value={String(data.clients.newThisMonth)} />
-        <Summary label="Cobrado este mes" value={formatMoney(data.payments.incomeThisMonth)} />
+      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
+        <Summary label="Con plan vigente" value={String(data.clients.active)} icon={<IconUserCheck />} tone="verde" />
+        <Summary label="Con el plan caducado" value={String(data.clients.expired)} icon={<IconClock />} tone="rojo" />
+        <Summary label="Altas este mes" value={String(data.clients.newThisMonth)} icon={<IconUserPlus />} tone="hierro" />
+        <Summary
+          label="Cobrado este mes"
+          value={formatMoney(data.payments.incomeThisMonth)}
+          icon={<IconPayments />}
+          tone="amarillo"
+        />
       </dl>
 
       <section className="mt-10">
-        <h2 className={sectionTitle}>Caducan en los próximos {data.expiringDays} días</h2>
+        <SectionTitle icon={<IconBell />}>Caducan en los próximos {data.expiringDays} días</SectionTitle>
         <p className="mb-3 text-tinta-suave">Clientes a los que conviene avisar para que renueven.</p>
 
         {data.expiringSoon.length === 0 ? (
-          <EmptyState title="Nadie caduca esta semana">
+          <EmptyState title="Nadie caduca esta semana" icon={<IconUserCheck />}>
             Cuando un plan esté a punto de terminar, el cliente aparecerá aquí con su teléfono.
           </EmptyState>
         ) : (
@@ -60,7 +79,7 @@ export default function HoyPage() {
             </thead>
             <tbody>
               {data.expiringSoon.map((client) => (
-                <tr key={client.id} className="border-t border-linea hover:bg-tiza/60">
+                <tr key={client.id} className={tr}>
                   <td className={td}>
                     <Link href={`/clientes/${client.id}`} className="font-medium hover:text-hierro hover:underline">
                       {client.lastName}, {client.firstName}
@@ -68,7 +87,8 @@ export default function HoyPage() {
                   </td>
                   <td className={td}>
                     {client.phone ? (
-                      <a href={`tel:${client.phone}`} className="text-hierro hover:underline">
+                      <a href={`tel:${client.phone}`} className="inline-flex items-center gap-1.5 text-hierro hover:underline">
+                        <IconPhone className="size-4" />
                         {client.phone}
                       </a>
                     ) : (
@@ -84,6 +104,7 @@ export default function HoyPage() {
                   </td>
                   <td className={`${td} text-right`}>
                     <Link href={`/clientes/${client.id}`} className={buttonClass("secondary", "sm")}>
+                      <IconRenew />
                       Renovar
                     </Link>
                   </td>
@@ -97,7 +118,7 @@ export default function HoyPage() {
       <section className="mt-10">
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
-            <h2 className={sectionTitle}>Cobros pendientes</h2>
+            <SectionTitle icon={<IconPayments />}>Cobros pendientes</SectionTitle>
             {data.payments.pendingCount > 0 && (
               <p className="mb-3 text-tinta-suave">
                 {data.payments.pendingCount === 1
@@ -117,7 +138,7 @@ export default function HoyPage() {
         {pending.error ? (
           <ErrorNote message={pending.error} />
         ) : pendingPayments.length === 0 ? (
-          <EmptyState title="No hay cobros pendientes">
+          <EmptyState title="No hay cobros pendientes" icon={<IconCheck />}>
             Los pagos que registres como pendientes aparecerán aquí hasta que los cobres.
           </EmptyState>
         ) : (
@@ -132,7 +153,7 @@ export default function HoyPage() {
             </thead>
             <tbody>
               {pendingPayments.slice(0, 8).map((payment) => (
-                <tr key={payment.id} className="border-t border-linea hover:bg-tiza/60">
+                <tr key={payment.id} className={tr}>
                   <td className={td}>
                     <Link
                       href={`/clientes/${payment.clientId}`}
@@ -157,11 +178,35 @@ export default function HoyPage() {
   );
 }
 
-function Summary({ label, value }: { label: string; value: string }) {
+// Colores de cada tarjeta de resumen: fondo suave y el icono en el tono fuerte
+const summaryTones = {
+  verde: "bg-verde-suave text-verde-tinta",
+  rojo: "bg-rojo-suave text-rojo-tinta",
+  amarillo: "bg-amarillo-suave text-amarillo-tinta",
+  hierro: "bg-hierro/10 text-hierro",
+};
+
+function Summary({
+  label,
+  value,
+  icon,
+  tone,
+}: {
+  label: string;
+  value: string;
+  icon: ReactNode;
+  tone: keyof typeof summaryTones;
+}) {
   return (
-    <div className="px-5 py-4">
-      <dt className="text-sm text-tinta-suave">{label}</dt>
-      <dd className="font-display text-3xl font-semibold leading-tight">{value}</dd>
+    // En el móvil el icono va encima del texto (no cabe al lado de importes largos)
+    <div
+      className={`${card} flex flex-col-reverse items-start gap-2 px-5 py-4 transition-shadow duration-150 hover:shadow-hoja-alta sm:flex-row sm:justify-between sm:gap-3`}
+    >
+      <div>
+        <dt className="text-sm text-tinta-suave">{label}</dt>
+        <dd className="font-display text-3xl font-semibold leading-tight">{value}</dd>
+      </div>
+      <span className={`grid size-10 flex-none place-items-center rounded-lg ${summaryTones[tone]}`}>{icon}</span>
     </div>
   );
 }
