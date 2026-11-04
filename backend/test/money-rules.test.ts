@@ -146,3 +146,77 @@ describe("quitar un plan asignado por error", () => {
     assert.ok(await prisma.membership.findUnique({ where: { id: membership.id } }));
   });
 });
+
+describe("no cobrar ni deshacer dos veces", () => {
+  test("cobrar un pago ya cobrado se rechaza y no cambia su fecha", async () => {
+    const { plan, client } = await setup();
+    const { payment } = await assignPlan(client.id, plan.id, "PAID");
+
+    const res = await call("PATCH", `/payments/${payment.id}/pay`, { method: "CARD" });
+    assert.equal(res.status, 409);
+    const after = await prisma.payment.findUniqueOrThrow({ where: { id: payment.id } });
+    assert.deepEqual(after.paidAt, payment.paidAt);
+    assert.equal(after.method, "CASH");
+  });
+
+  test("con doble clic en Cobrar solo cobra una vez", async () => {
+    const { plan, client } = await setup();
+    const { payment } = await assignPlan(client.id, plan.id, "PENDING");
+
+    const results = await Promise.all([
+      call("PATCH", `/payments/${payment.id}/pay`, {}),
+      call("PATCH", `/payments/${payment.id}/pay`, {}),
+    ]);
+    assert.deepEqual(results.map((r) => r.status).sort(), [200, 409]);
+  });
+
+  test("deshacer un pago que ya está pendiente se rechaza", async () => {
+    const { plan, client } = await setup();
+    const { payment } = await assignPlan(client.id, plan.id, "PENDING");
+
+    assert.equal((await call("PATCH", `/payments/${payment.id}/unpay`)).status, 409);
+  });
+});
+
+describe("importes válidos", () => {
+  test("más de 2 decimales se rechaza en vez de redondear", async () => {
+    const { client } = await setup();
+    const res = await call("POST", "/payments", { clientId: client.id, amount: 10.005, method: "CASH" });
+    assert.equal(res.status, 400);
+    assert.equal(res.data.details[0].field, "amount");
+  });
+
+  test("un importe o un precio enorme se rechaza con un mensaje claro", async () => {
+    const { plan, client } = await setup();
+    assert.equal((await call("POST", "/payments", { clientId: client.id, amount: 1e9, method: "CASH" })).status, 400);
+    assert.equal((await setPrice(plan, 1e9)).status, 400);
+  });
+
+  test("un pago para un cliente que no existe da 400, no un error interno", async () => {
+    const res = await call("POST", "/payments", { clientId: 999_999_999, amount: 10, method: "CASH" });
+    assert.equal(res.status, 400);
+  });
+});
+
+describe("registrar el pago de un plan asignado sin pago", () => {
+  test("queda ligado al plan y sigue su precio", async () => {
+    const { plan, client } = await setup();
+    const membership = (await call("POST", "/memberships", { clientId: client.id, planId: plan.id })).data;
+
+    const res = await call("POST", `/memberships/${membership.id}/payment`, { method: "CASH", status: "PENDING" });
+    assert.equal(res.status, 201);
+    assert.equal(res.data.membershipId, membership.id);
+    assert.equal(Number(res.data.amount), 30);
+
+    await setPrice(plan, 35);
+    assert.equal(await amountOf(res.data.id), 35);
+  });
+
+  test("si el plan ya tiene su pago, no se registra otro", async () => {
+    const { plan, client } = await setup();
+    const { membership } = await assignPlan(client.id, plan.id, "PENDING");
+
+    const res = await call("POST", `/memberships/${membership.id}/payment`, { method: "CASH", status: "PAID" });
+    assert.equal(res.status, 409);
+  });
+});
