@@ -1,14 +1,14 @@
 import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../prisma";
-import { idParam, optionalText } from "../utils/validation";
+import { idParam, optionalText, price } from "../utils/validation";
 
 const router = Router();
 
 const planSchema = z.object({
   name: z.string().trim().min(1, "El nombre es obligatorio"),
   description: optionalText,
-  price: z.coerce.number().min(0, "El precio no puede ser negativo"),
+  price,
   durationDays: z.coerce.number().int().min(1, "Mínimo 1 día").max(3650, "Máximo 3650 días"),
   active: z.boolean().optional(),
 });

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
 import { formatMoney, formatTimestamp, methodLabel } from "@/lib/format";
 import type { Client, Payment, PaymentMethod } from "@/lib/types";
@@ -163,6 +163,7 @@ function PaymentForm({ onSaved, onCancel }: { onSaved: () => void; onCancel: () 
   const [concept, setConcept] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   if (clientsError) return <ErrorNote message={clientsError} />;
   if (!clients) return <Loading />;
@@ -171,6 +172,7 @@ function PaymentForm({ onSaved, onCancel }: { onSaved: () => void; onCancel: () 
     event.preventDefault();
     setSaving(true);
     setError(null);
+    setFieldErrors({});
 
     try {
       await api.post("/payments", {
@@ -182,7 +184,12 @@ function PaymentForm({ onSaved, onCancel }: { onSaved: () => void; onCancel: () 
       });
       onSaved();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Ha ocurrido un error inesperado");
+      if (err instanceof ApiError && err.details.length > 0) {
+        setError("Revisa los campos marcados.");
+        setFieldErrors(Object.fromEntries(err.details.map((d) => [d.field, d.message])));
+      } else {
+        setError(err instanceof Error ? err.message : "Ha ocurrido un error inesperado");
+      }
       setSaving(false);
     }
   }
@@ -203,7 +210,7 @@ function PaymentForm({ onSaved, onCancel }: { onSaved: () => void; onCancel: () 
       </Field>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Importe (€)">
+        <Field label="Importe (€)" error={fieldErrors.amount}>
           <Input
             type="number"
             required

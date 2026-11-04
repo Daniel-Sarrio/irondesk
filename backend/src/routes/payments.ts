@@ -3,13 +3,13 @@ import { z } from "zod";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "../prisma";
 import { addDays } from "../utils/dates";
-import { idParam, optionalText, paymentMethod } from "../utils/validation";
+import { amount, idParam, optionalText, paymentMethod } from "../utils/validation";
 
 const router = Router();
 
 const paymentSchema = z.object({
   clientId: z.coerce.number().int().positive(),
-  amount: z.coerce.number().positive("El importe debe ser mayor que 0"),
+  amount,
   method: paymentMethod,
   status: z.enum(["PAID", "PENDING"]).default("PAID"),
   concept: optionalText,
