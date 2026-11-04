@@ -4,6 +4,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "../prisma";
 import { startOfToday } from "../utils/dates";
 import { clientState } from "../utils/memberships";
+import { createRenewal, renews } from "../utils/renewals";
 import { normalizeForSearch } from "../utils/search";
 import { idParam, optionalDate, optionalEmail, optionalText } from "../utils/validation";
 
@@ -25,13 +26,14 @@ const listQuery = z.object({
   status: z.enum(["active", "expired", "inactive"]).optional(),
 });
 
+type LastMembership = { endDate: Date; autoRenew: boolean; plan: { autoRenew: boolean; active: boolean } };
+
 // Añade el estado calculado (activo, por caducar, caducado...) a un cliente.
-// Se espera que el cliente venga con su última membresía en memberships[0].
-function withState<T extends { status: "ACTIVE" | "INACTIVE"; memberships: { endDate: Date }[] }>(
-  client: T,
-) {
-  const lastEndDate = client.memberships[0]?.endDate ?? null;
-  return { ...client, state: clientState(client.status, lastEndDate) };
+// Se espera que el cliente venga con su última membresía (y su plan) en memberships[0].
+function withState<T extends { status: "ACTIVE" | "INACTIVE"; memberships: LastMembership[] }>(client: T) {
+  const last = client.memberships[0];
+  const renewsAutomatically = Boolean(last && renews(last));
+  return { ...client, renews: renewsAutomatically, state: clientState(client.status, last?.endDate ?? null, renewsAutomatically) };
 }
 
 // GET /api/clients?q=lucia&status=active
@@ -43,7 +45,7 @@ router.get("/", async (req, res) => {
   if (status === "inactive") {
     where.status = "INACTIVE";
   } else if (status === "active") {
-    where.status = "ACTIVE";
+    // También los que se han dado de baja pero aún tienen acceso hasta fin de periodo
     where.memberships = { some: { endDate: { gte: today } } };
   } else if (status === "expired") {
     where.status = "ACTIVE";
@@ -119,11 +121,32 @@ router.put("/:id", async (req, res) => {
 });
 
 // PATCH /api/clients/12/status  (dar de baja o reactivar)
+// Dar de baja: deja de renovarse, pero conserva el acceso hasta el final del
+// periodo que ya pagó. Reactivar: si tenía una cuota recurrente y ya terminó,
+// empieza un periodo nuevo ese mismo día con su pago pendiente.
 router.patch("/:id/status", async (req, res) => {
   const id = idParam.parse(req.params.id);
   const { status } = z.object({ status: z.enum(["ACTIVE", "INACTIVE"]) }).parse(req.body);
 
-  const client = await prisma.client.update({ where: { id }, data: { status } });
+  const client = await prisma.$transaction(async (tx) => {
+    const before = await tx.client.findUniqueOrThrow({ where: { id } });
+    const updated = await tx.client.update({ where: { id }, data: { status } });
+
+    if (before.status === "INACTIVE" && status === "ACTIVE") {
+      const last = await tx.membership.findFirst({
+        where: { clientId: id },
+        orderBy: { endDate: "desc" },
+        include: { plan: true, payments: true },
+      });
+      const today = startOfToday();
+      if (last && renews(last) && last.endDate < today) {
+        const method = last.payments[0]?.method ?? "CASH";
+        await createRenewal(tx, { clientId: id, plan: last.plan, startDate: today, method });
+      }
+    }
+    return updated;
+  });
+
   res.json(client);
 });
 

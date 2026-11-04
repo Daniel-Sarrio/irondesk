@@ -22,7 +22,7 @@ import {
   th,
   tr,
 } from "@/components/ui";
-import { IconEdit, IconPlans, IconPlus, IconPower, IconTrash } from "@/components/icons";
+import { IconEdit, IconPlans, IconPlus, IconPower, IconRenew, IconTrash } from "@/components/icons";
 
 export default function PlanesPage() {
   const { data: plans, error, reload } = useApi<Plan[]>("/plans");
@@ -115,7 +115,15 @@ export default function PlanesPage() {
                     <p className="font-medium">{plan.name}</p>
                     {plan.description && <p className="text-sm text-tinta-suave">{plan.description}</p>}
                   </td>
-                  <td className={td}>{plan.durationDays} días</td>
+                  <td className={td}>
+                    {plan.durationDays} días
+                    {plan.autoRenew && (
+                      <span className="mt-0.5 flex items-center gap-1 text-sm text-verde-tinta">
+                        <IconRenew className="size-3.5" />
+                        Se renueva sola
+                      </span>
+                    )}
+                  </td>
                   <td className={`${td} text-right font-medium`}>{formatMoney(plan.price)}</td>
                   <td className={`${td} text-right`}>{uses}</td>
                   <td className={td}>
@@ -166,6 +174,7 @@ function PlanForm({ plan, onSaved, onCancel }: { plan?: Plan; onSaved: () => voi
     price: plan ? String(Number(plan.price)) : "",
     durationDays: plan ? String(plan.durationDays) : "30",
     active: plan?.active ?? true,
+    autoRenew: plan?.autoRenew ?? false,
   });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -187,6 +196,7 @@ function PlanForm({ plan, onSaved, onCancel }: { plan?: Plan; onSaved: () => voi
       price: Number(form.price),
       durationDays: Number(form.durationDays),
       active: form.active,
+      autoRenew: form.autoRenew,
     };
 
     try {
@@ -241,6 +251,18 @@ function PlanForm({ plan, onSaved, onCancel }: { plan?: Plan; onSaved: () => voi
             onChange={(e) => set("durationDays", e.target.value)}
           />
         </Field>
+      </div>
+
+      <div className="space-y-1">
+        <Choice
+          type="checkbox"
+          label="Cuota recurrente: se renueva sola al terminar cada periodo"
+          checked={form.autoRenew}
+          onChange={(e) => set("autoRenew", e.target.checked)}
+        />
+        <p className="ml-6 text-sm text-tinta-suave">
+          Cada periodo nuevo deja su pago pendiente. Se para si el cliente se da de baja o debe 2 cuotas.
+        </p>
       </div>
 
       <Choice

@@ -20,6 +20,7 @@ import {
   tr,
 } from "@/components/ui";
 import {
+  IconAlert,
   IconBell,
   IconCheck,
   IconClock,
@@ -56,9 +57,64 @@ export default function HoyPage() {
         />
       </dl>
 
+      {data.unpaid.length > 0 && (
+        <section className="mt-10">
+          <SectionTitle icon={<IconAlert />} className="text-rojo-tinta">
+            Impagos
+          </SectionTitle>
+          <p className="mb-3 text-tinta-suave">
+            Deben {data.maxUnpaid} cuotas o más y su renovación automática está detenida. Cóbrales, dales de baja o
+            quita los periodos que no correspondan.
+          </p>
+          <TableWrap>
+            <thead>
+              <tr>
+                <th className={th}>Cliente</th>
+                <th className={th}>Teléfono</th>
+                <th className={`${th} text-right`}>Cuotas sin pagar</th>
+                <th className={`${th} text-right`}>Debe</th>
+                <th className={th}>
+                  <span className="sr-only">Acciones</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.unpaid.map((client) => (
+                <tr key={client.id} className={tr}>
+                  <td className={td}>
+                    <Link href={`/clientes/${client.id}`} className="font-medium hover:text-hierro hover:underline">
+                      {client.lastName}, {client.firstName}
+                    </Link>
+                  </td>
+                  <td className={td}>
+                    {client.phone ? (
+                      <a href={`tel:${client.phone}`} className="inline-flex items-center gap-1.5 text-hierro hover:underline">
+                        <IconPhone className="size-4" />
+                        {client.phone}
+                      </a>
+                    ) : (
+                      <span className="text-tinta-suave">Sin teléfono</span>
+                    )}
+                  </td>
+                  <td className={`${td} text-right`}>{client.count}</td>
+                  <td className={`${td} text-right font-medium text-rojo-tinta`}>{formatMoney(client.amount)}</td>
+                  <td className={`${td} text-right`}>
+                    <Link href={`/clientes/${client.id}`} className={buttonClass("secondary", "sm")}>
+                      Ver ficha
+                    </Link>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </TableWrap>
+        </section>
+      )}
+
       <section className="mt-10">
         <SectionTitle icon={<IconBell />}>Caducan en los próximos {data.expiringDays} días</SectionTitle>
-        <p className="mb-3 text-tinta-suave">Clientes a los que conviene avisar para que renueven.</p>
+        <p className="mb-3 text-tinta-suave">
+          Planes que no se renuevan solos o clientes que se han dado de baja. Conviene avisarles.
+        </p>
 
         {data.expiringSoon.length === 0 ? (
           <EmptyState title="Nadie caduca esta semana" icon={<IconUserCheck />}>
@@ -95,7 +151,10 @@ export default function HoyPage() {
                       <span className="text-tinta-suave">Sin teléfono</span>
                     )}
                   </td>
-                  <td className={td}>{client.planName}</td>
+                  <td className={td}>
+                    {client.planName}
+                    {client.leaving && <span className="ml-2 text-sm text-amarillo-tinta">Se da de baja</span>}
+                  </td>
                   <td className={td}>
                     <Status tone="warn">
                       {formatDate(client.endDate)}

@@ -42,7 +42,7 @@ async function seedBase() {
   if ((await prisma.plan.count()) === 0) {
     await prisma.plan.createMany({
       data: [
-        { name: "Mensual", description: "Acceso libre durante 30 días", price: 30, durationDays: 30 },
+        { name: "Mensual", description: "Cuota mensual: se renueva sola cada 30 días", price: 30, durationDays: 30, autoRenew: true },
         { name: "Trimestral", description: "Acceso libre durante 90 días", price: 80, durationDays: 90 },
         { name: "Anual", description: "Acceso libre durante 365 días", price: 280, durationDays: 365 },
       ],
@@ -77,7 +77,7 @@ async function seedDemo() {
         phone: `6000000${String(i).padStart(2, "0")}`,
         joinedAt,
         consentGivenAt: joinedAt,
-        memberships: { create: { planId: plan.id, startDate, endDate } },
+        memberships: { create: { planId: plan.id, startDate, endDate, autoRenew: plan.autoRenew } },
       },
       include: { memberships: true },
     });

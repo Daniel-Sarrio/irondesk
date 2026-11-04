@@ -48,7 +48,7 @@ router.post("/", async (req, res) => {
     await tx.client.update({ where: { id: clientId }, data: { status: "ACTIVE" } });
 
     const created = await tx.membership.create({
-      data: { clientId, planId, startDate, endDate },
+      data: { clientId, planId, startDate, endDate, autoRenew: plan.autoRenew },
       include: { plan: true },
     });
 
@@ -109,9 +109,11 @@ router.post("/:id/payment", async (req, res) => {
 // Se borra junto con su pago pendiente, para que no quede una deuda de un
 // plan que ya no tiene. Si el pago ya está cobrado, primero hay que deshacer
 // el cobro: así nunca desaparece dinero cobrado sin que nadie se dé cuenta.
+// Si era el último periodo de una cuota recurrente, el anterior deja de
+// renovarse; si no, la renovación automática lo volvería a crear.
 router.delete("/:id", async (req, res) => {
   const id = idParam.parse(req.params.id);
-  await prisma.membership.findUniqueOrThrow({ where: { id } });
+  const membership = await prisma.membership.findUniqueOrThrow({ where: { id } });
 
   const paid = await prisma.payment.count({ where: { membershipId: id, status: "PAID" } });
   if (paid > 0) {
@@ -119,10 +121,18 @@ router.delete("/:id", async (req, res) => {
     return;
   }
 
-  await prisma.$transaction([
-    prisma.payment.deleteMany({ where: { membershipId: id } }),
-    prisma.membership.delete({ where: { id } }),
-  ]);
+  await prisma.$transaction(async (tx) => {
+    await tx.payment.deleteMany({ where: { membershipId: id } });
+    await tx.membership.delete({ where: { id } });
+
+    const newLast = await tx.membership.findFirst({
+      where: { clientId: membership.clientId },
+      orderBy: { endDate: "desc" },
+    });
+    if (newLast && newLast.endDate < membership.endDate) {
+      await tx.membership.update({ where: { id: newLast.id }, data: { autoRenew: false } });
+    }
+  });
   res.status(204).end();
 });
 

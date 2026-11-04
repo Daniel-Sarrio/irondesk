@@ -84,6 +84,13 @@ export function MembershipForm({ clientId, renewing, onSaved, onCancel }: Props)
         <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
       </Field>
 
+      {selected.autoRenew && (
+        <p className="rounded-md bg-verde-suave px-3 py-2 text-sm text-verde-tinta">
+          Cuota recurrente: cada {selected.durationDays} días empezará un periodo nuevo con su pago pendiente, hasta
+          que el cliente se dé de baja.
+        </p>
+      )}
+
       <fieldset>
         <legend className="mb-1 text-sm font-medium">Cobro de {formatMoney(selected.price)}</legend>
         <div className="space-y-1">

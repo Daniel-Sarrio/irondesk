@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../prisma";
+import { startOfToday } from "../utils/dates";
 import { idParam, optionalText, price } from "../utils/validation";
 
 const router = Router();
@@ -11,6 +12,7 @@ const planSchema = z.object({
   price,
   durationDays: z.coerce.number().int().min(1, "Mínimo 1 día").max(3650, "Máximo 3650 días"),
   active: z.boolean().optional(),
+  autoRenew: z.boolean().optional(), // cuota recurrente (ver src/utils/renewals.ts)
 });
 
 // GET /api/plans  (todos, también los desactivados)
@@ -31,13 +33,24 @@ router.post("/", async (req, res) => {
 // Si cambia el precio, lo que deben los clientes de este plan cambia con él:
 // los pagos PENDIENTES de sus membresías pasan al precio nuevo. Los pagos ya
 // cobrados no se tocan, porque reflejan lo que se cobró de verdad.
+// Si se activa la renovación automática, los periodos vigentes de este plan
+// pasan a renovarse también (los ya caducados no, para no cobrar el pasado).
 router.put("/:id", async (req, res) => {
   const id = idParam.parse(req.params.id);
   const data = planSchema.parse(req.body);
 
   // Todo o nada: el plan y sus pagos pendientes se actualizan juntos
   const plan = await prisma.$transaction(async (tx) => {
+    const before = await tx.plan.findUniqueOrThrow({ where: { id } });
     const updated = await tx.plan.update({ where: { id }, data });
+
+    if (updated.autoRenew && !before.autoRenew) {
+      await tx.membership.updateMany({
+        where: { planId: id, endDate: { gte: startOfToday() } },
+        data: { autoRenew: true },
+      });
+    }
+
     await tx.payment.updateMany({
       where: { status: "PENDING", membership: { planId: id } },
       data: { amount: updated.price },

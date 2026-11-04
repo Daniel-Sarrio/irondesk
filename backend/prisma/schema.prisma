@@ -60,6 +60,9 @@ model Plan {
   price        Decimal      @db.Decimal(10, 2)
   durationDays Int          // 30 = mensual, 90 = trimestral, 365 = anual...
   active       Boolean      @default(true)
+  // Cuota recurrente: al terminar cada periodo empieza otro solo, con su pago
+  // pendiente, hasta que el cliente se da de baja (ver src/utils/renewals.ts)
+  autoRenew    Boolean      @default(false)
   memberships  Membership[]
 }
 
@@ -93,6 +96,9 @@ model Membership {
   planId    Int
   startDate DateTime
   endDate   DateTime
+  // Si este periodo, al terminar, debe continuar con otro. Se copia del plan al
+  // crearlo y se apaga al quitar el periodo siguiente, para no volver a crearlo.
+  autoRenew Boolean   @default(false)
   createdAt DateTime  @default(now())
   client    Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
   plan      Plan      @relation(fields: [planId], references: [id])

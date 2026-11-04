@@ -1,7 +1,8 @@
 // Formas de los datos que devuelve el backend.
 
 export type Tone = "ok" | "warn" | "bad" | "neutral";
-export type ClientState = "active" | "expiring" | "expired" | "none" | "inactive";
+// leaving: dado de baja, pero con acceso hasta que termine lo que pagó
+export type ClientState = "active" | "expiring" | "expired" | "none" | "inactive" | "leaving";
 export type PaymentMethod = "CASH" | "CARD" | "TRANSFER";
 export type PaymentStatus = "PAID" | "PENDING";
 
@@ -18,6 +19,7 @@ export interface Plan {
   price: string; // Prisma envía los Decimal como texto: "30.00"
   durationDays: number;
   active: boolean;
+  autoRenew: boolean; // cuota recurrente: se renueva sola al terminar cada periodo
   _count?: { memberships: number };
 }
 
@@ -27,6 +29,7 @@ export interface Membership {
   planId: number;
   startDate: string;
   endDate: string;
+  autoRenew: boolean;
   plan: Plan;
 }
 
@@ -57,6 +60,7 @@ export interface Client {
   notes: string | null;
   consentGivenAt: string | null;
   state: ClientState;
+  renews: boolean; // su plan actual se renovará solo al terminar
   memberships: Membership[]; // en la lista solo viene la última
 }
 
@@ -74,7 +78,19 @@ export interface DashboardData {
     firstName: string;
     lastName: string;
     phone: string | null;
+    leaving: boolean; // se ha dado de baja y su plan no seguirá
     planName: string;
     endDate: string;
+  }[];
+  maxUnpaid: number;
+  // Clientes con maxUnpaid cuotas sin pagar o más: su renovación está detenida
+  unpaid: {
+    id: number;
+    memberNumber: number;
+    firstName: string;
+    lastName: string;
+    phone: string | null;
+    count: number;
+    amount: number;
   }[];
 }

@@ -3,7 +3,8 @@ import { addDays, startOfToday } from "./dates";
 // Días de antelación para avisar de que una membresía va a caducar
 export const EXPIRING_DAYS = 7;
 
-export type ClientState = "active" | "expiring" | "expired" | "none" | "inactive";
+// leaving: dado de baja, pero conserva el acceso hasta que termine lo que pagó
+export type ClientState = "active" | "expiring" | "expired" | "none" | "inactive" | "leaving";
 
 /**
  * Calcula cuándo empieza y cuándo termina una membresía nueva.
@@ -37,15 +38,17 @@ export function calculateMembershipDates(
 /**
  * Estado de un cliente a partir de su última membresía.
  * "Caducado" no se guarda en la base de datos: se calcula siempre aquí.
+ * Una cuota que se renueva sola nunca está "por caducar": al terminar sigue.
  */
 export function clientState(
   status: "ACTIVE" | "INACTIVE",
   lastEndDate: Date | null,
+  renewsAutomatically = false,
   today: Date = startOfToday(),
 ): ClientState {
-  if (status === "INACTIVE") return "inactive";
+  if (status === "INACTIVE") return lastEndDate && lastEndDate >= today ? "leaving" : "inactive";
   if (!lastEndDate) return "none";
   if (lastEndDate < today) return "expired";
-  if (lastEndDate <= addDays(today, EXPIRING_DAYS)) return "expiring";
+  if (!renewsAutomatically && lastEndDate <= addDays(today, EXPIRING_DAYS)) return "expiring";
   return "active";
 }

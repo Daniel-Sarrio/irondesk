@@ -67,4 +67,5 @@ export const stateInfo: Record<ClientState, { label: string; tone: Tone }> = {
   expired: { label: "Caducado", tone: "bad" },
   none: { label: "Sin plan", tone: "neutral" },
   inactive: { label: "De baja", tone: "neutral" },
+  leaving: { label: "Baja al terminar", tone: "warn" },
 };

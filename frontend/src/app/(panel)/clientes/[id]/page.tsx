@@ -92,7 +92,7 @@ export default function ClienteDetallePage() {
 
   function removeMembership(membership: Membership) {
     const sure = window.confirm(
-      `¿Quitar el plan ${membership.plan.name} del ${formatDate(membership.startDate)} al ${formatDate(membership.endDate)}?\n\nÚsalo solo si se asignó por error. Su pago pendiente también se borrará.`,
+      `¿Quitar el plan ${membership.plan.name} del ${formatDate(membership.startDate)} al ${formatDate(membership.endDate)}?\n\nÚsalo solo si se asignó por error. Su pago pendiente también se borrará y, si es el último periodo de una cuota recurrente, dejará de renovarse.`,
     );
     if (!sure) return;
     return run(() => api.delete(`/memberships/${membership.id}`));
@@ -157,6 +157,16 @@ export default function ClienteDetallePage() {
                 Válido del {formatDate(current.startDate)} al {formatDate(current.endDate)}.{" "}
                 <span className="font-medium">{describeRemaining(current.endDate)}.</span>
               </p>
+              {client.state === "leaving" ? (
+                <p className="mt-1 text-amarillo-tinta">Se ha dado de baja: tiene acceso hasta el final y no se renovará.</p>
+              ) : (
+                client.renews && (
+                  <p className="mt-1 flex items-center gap-1.5 text-verde-tinta">
+                    <IconRenew className="size-4" />
+                    Se renueva solo el {formatDate(nextDay(current.endDate))}, con su pago pendiente.
+                  </p>
+                )
+              )}
             </div>
             <div className="flex flex-wrap gap-2">
               {!hasPayment(current) && (
@@ -299,8 +309,9 @@ export default function ClienteDetallePage() {
       <section className="mt-12 border-t border-linea pt-6">
         <SectionTitle icon={<IconShield />}>Baja y borrado</SectionTitle>
         <p className="mb-3 mt-1 max-w-prose text-tinta-suave">
-          Dar de baja conserva el historial del cliente. Borrar elimina todos sus datos para siempre, por ejemplo
-          si pide que se supriman.
+          Dar de baja conserva el historial: el plan deja de renovarse, pero el cliente mantiene el acceso hasta el
+          final del periodo que ya pagó. Borrar elimina todos sus datos para siempre, por ejemplo si pide que se
+          supriman.
         </p>
         <div className="flex flex-wrap gap-2">
           <Button
@@ -432,6 +443,11 @@ function MembershipPaymentForm({
       </div>
     </form>
   );
+}
+
+// Día siguiente a una fecha de calendario ("2026-11-30T00:00:00Z" -> 1 de diciembre)
+function nextDay(iso: string) {
+  return new Date(new Date(iso).getTime() + 86_400_000).toISOString();
 }
 
 function Detail({ label, value }: { label: string; value: string | null }) {
