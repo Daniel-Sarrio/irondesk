@@ -100,7 +100,7 @@ export default function ClienteDetallePage() {
 
   async function remove() {
     const sure = window.confirm(
-      `¿Borrar a ${client!.firstName} ${client!.lastName} y todos sus datos (planes, pagos)?\n\nEsta acción no se puede deshacer. Si solo quiere dejar el gimnasio, es mejor darle de baja.`,
+      `¿Borrar los datos personales de ${client!.firstName} ${client!.lastName}?\n\nSe borran su nombre, contacto, DNI, notas y sus pagos pendientes. Sus pagos cobrados se conservan de forma anónima para la contabilidad.\n\nNo se puede deshacer. Si solo quiere dejar el gimnasio, es mejor darle de baja.`,
     );
     if (!sure) return;
     setActionError(null);
@@ -310,8 +310,8 @@ export default function ClienteDetallePage() {
         <SectionTitle icon={<IconShield />}>Baja y borrado</SectionTitle>
         <p className="mb-3 mt-1 max-w-prose text-tinta-suave">
           Dar de baja conserva el historial: el plan deja de renovarse, pero el cliente mantiene el acceso hasta el
-          final del periodo que ya pagó. Borrar elimina todos sus datos para siempre, por ejemplo si pide que se
-          supriman.
+          final del periodo que ya pagó. Borrar sus datos es para cuando pide que se supriman (RGPD): se borran
+          para siempre sus datos personales, y sus pagos cobrados se conservan de forma anónima para la contabilidad.
         </p>
         <div className="flex flex-wrap gap-2">
           <Button
@@ -324,7 +324,7 @@ export default function ClienteDetallePage() {
             {client.status === "ACTIVE" ? "Dar de baja" : "Reactivar cliente"}
           </Button>
           <Button variant="danger" onClick={remove} icon={<IconTrash />}>
-            Borrar cliente y sus datos
+            Borrar datos personales
           </Button>
         </div>
       </section>

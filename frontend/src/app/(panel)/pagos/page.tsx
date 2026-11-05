@@ -115,12 +115,16 @@ export default function PagosPage() {
                 <tr key={payment.id} className={tr}>
                   <td className={td}>{formatTimestamp(payment.paidAt ?? payment.createdAt)}</td>
                   <td className={td}>
-                    <Link
-                      href={`/clientes/${payment.clientId}`}
-                      className="font-medium hover:text-hierro hover:underline"
-                    >
-                      {payment.client?.lastName}, {payment.client?.firstName}
-                    </Link>
+                    {payment.client?.anonymizedAt ? (
+                      <span className="italic text-tinta-suave">Cliente eliminado (RGPD)</span>
+                    ) : (
+                      <Link
+                        href={`/clientes/${payment.clientId}`}
+                        className="font-medium hover:text-hierro hover:underline"
+                      >
+                        {payment.client?.lastName}, {payment.client?.firstName}
+                      </Link>
+                    )}
                   </td>
                   <td className={td}>{payment.concept ?? "Pago"}</td>
                   <td className={td}>{methodLabel[payment.method]}</td>
@@ -131,14 +135,17 @@ export default function PagosPage() {
                   </td>
                   <td className={`${td} text-right font-medium`}>{formatMoney(payment.amount)}</td>
                   <td className={`${td} text-right`}>
-                    <PaymentActions
-                      payment={payment}
-                      onDone={() => {
-                        setActionError(null);
-                        reload();
-                      }}
-                      onError={setActionError}
-                    />
+                    {/* El pago de un cliente eliminado ya es solo un registro contable */}
+                    {!payment.client?.anonymizedAt && (
+                      <PaymentActions
+                        payment={payment}
+                        onDone={() => {
+                          setActionError(null);
+                          reload();
+                        }}
+                        onError={setActionError}
+                      />
+                    )}
                   </td>
                 </tr>
               ))}

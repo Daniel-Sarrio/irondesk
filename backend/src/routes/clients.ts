@@ -40,7 +40,7 @@ function withState<T extends { status: "ACTIVE" | "INACTIVE"; memberships: LastM
 router.get("/", async (req, res) => {
   const { q, status } = listQuery.parse(req.query);
   const today = startOfToday();
-  const where: Prisma.ClientWhereInput = {};
+  const where: Prisma.ClientWhereInput = { anonymizedAt: null }; // los borrados (RGPD) no se muestran
 
   if (status === "inactive") {
     where.status = "INACTIVE";
@@ -83,7 +83,7 @@ router.get("/:id", async (req, res) => {
   const id = idParam.parse(req.params.id);
 
   const client = await prisma.client.findUniqueOrThrow({
-    where: { id },
+    where: { id, anonymizedAt: null },
     include: {
       memberships: { orderBy: { endDate: "desc" }, include: { plan: true } },
       payments: { orderBy: { createdAt: "desc" }, take: 50 },
@@ -109,7 +109,7 @@ router.put("/:id", async (req, res) => {
   const id = idParam.parse(req.params.id);
   const { consentGiven, ...data } = clientSchema.parse(req.body);
 
-  const existing = await prisma.client.findUniqueOrThrow({ where: { id } });
+  const existing = await prisma.client.findUniqueOrThrow({ where: { id, anonymizedAt: null } });
 
   // Si marcan el consentimiento y no estaba dado, guardamos la fecha de hoy
   let consentGivenAt = existing.consentGivenAt;
@@ -129,7 +129,7 @@ router.patch("/:id/status", async (req, res) => {
   const { status } = z.object({ status: z.enum(["ACTIVE", "INACTIVE"]) }).parse(req.body);
 
   const client = await prisma.$transaction(async (tx) => {
-    const before = await tx.client.findUniqueOrThrow({ where: { id } });
+    const before = await tx.client.findUniqueOrThrow({ where: { id, anonymizedAt: null } });
     const updated = await tx.client.update({ where: { id }, data: { status } });
 
     if (before.status === "INACTIVE" && status === "ACTIVE") {
@@ -150,12 +150,39 @@ router.patch("/:id/status", async (req, res) => {
   res.json(client);
 });
 
-// DELETE /api/clients/12
-// Borra al cliente y todo lo suyo (pagos, membresías...). Pensado para el
-// derecho de supresión del RGPD; para el día a día usa "dar de baja".
+// DELETE /api/clients/12  (derecho de supresión del RGPD; para el día a día, "dar de baja")
+// No se borra la fila: se borran sus datos personales y se conservan, ya
+// anónimos, sus pagos cobrados, porque la contabilidad se guarda 6 años y si
+// no, los ingresos de meses pasados cambiarían. También se borra lo que ya no
+// sirve sin la persona: pagos pendientes (no se le puede reclamar a nadie),
+// rutinas y medidas corporales (datos de salud).
 router.delete("/:id", async (req, res) => {
   const id = idParam.parse(req.params.id);
-  await prisma.client.delete({ where: { id } });
+  await prisma.client.findUniqueOrThrow({ where: { id, anonymizedAt: null } }); // 404 si no existe
+
+  await prisma.$transaction([
+    prisma.payment.deleteMany({ where: { clientId: id, status: "PENDING" } }),
+    prisma.routine.deleteMany({ where: { clientId: id } }),
+    prisma.bodyMeasurement.deleteMany({ where: { clientId: id } }),
+    // Sus periodos se conservan (historial de planes, sin datos personales),
+    // pero ninguno vuelve a renovarse
+    prisma.membership.updateMany({ where: { clientId: id }, data: { autoRenew: false } }),
+    prisma.client.update({
+      where: { id },
+      data: {
+        firstName: "Cliente",
+        lastName: "eliminado",
+        email: null,
+        phone: null,
+        dni: null,
+        birthDate: null,
+        notes: null,
+        consentGivenAt: null,
+        status: "INACTIVE",
+        anonymizedAt: new Date(),
+      },
+    }),
+  ]);
   res.status(204).end();
 });
 

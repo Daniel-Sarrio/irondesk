@@ -43,7 +43,8 @@ export interface Payment {
   concept: string | null;
   createdAt: string;
   paidAt: string | null;
-  client?: { id: number; firstName: string; lastName: string; memberNumber: number };
+  // anonymizedAt: sus datos se borraron (RGPD); el pago se conserva para la contabilidad
+  client?: { id: number; firstName: string; lastName: string; memberNumber: number; anonymizedAt: string | null };
 }
 
 export interface Client {

@@ -38,7 +38,9 @@ router.get("/", async (req, res) => {
     where,
     orderBy: { createdAt: "desc" },
     take: 200,
-    include: { client: { select: { id: true, firstName: true, lastName: true, memberNumber: true } } },
+    include: {
+      client: { select: { id: true, firstName: true, lastName: true, memberNumber: true, anonymizedAt: true } },
+    },
   });
 
   res.json(payments);
@@ -47,6 +49,12 @@ router.get("/", async (req, res) => {
 // POST /api/payments  (cobro suelto, no ligado a un plan)
 router.post("/", async (req, res) => {
   const data = paymentSchema.parse(req.body);
+
+  const client = await prisma.client.findFirst({ where: { id: data.clientId, anonymizedAt: null } });
+  if (!client) {
+    res.status(400).json({ error: "El cliente o el registro relacionado ya no existe. Recarga la página." });
+    return;
+  }
 
   const payment = await prisma.payment.create({
     data: { ...data, paidAt: data.status === "PAID" ? new Date() : null },
@@ -81,8 +89,13 @@ router.patch("/:id/unpay", async (req, res) => {
   const id = idParam.parse(req.params.id);
   const existing = await prisma.payment.findUniqueOrThrow({
     where: { id },
-    include: { membership: { include: { plan: true } } },
+    include: { membership: { include: { plan: true } }, client: true },
   });
+  // Sus pagos cobrados ya son solo un registro contable anónimo
+  if (existing.client.anonymizedAt) {
+    res.status(409).json({ error: "Los datos de este cliente se han borrado: su cobro ya no se puede deshacer." });
+    return;
+  }
 
   // Un pago pendiente de un plan siempre vale el precio actual del plan
   // (ver PUT /api/plans/:id), así que al volver a pendiente se actualiza también.

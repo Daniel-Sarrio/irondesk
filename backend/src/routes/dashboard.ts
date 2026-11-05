@@ -20,7 +20,7 @@ router.get("/", async (_req, res) => {
   const [active, expired, newThisMonth, expiringClients, income, pending, unpaidGroups] = await Promise.all([
     // Con membresía vigente (también los que se dan de baja pero aún tienen acceso)
     prisma.client.count({
-      where: { memberships: { some: { endDate: { gte: today } } } },
+      where: { anonymizedAt: null, memberships: { some: { endDate: { gte: today } } } },
     }),
     // Han tenido membresía pero ya no tienen ninguna vigente
     prisma.client.count({
@@ -35,6 +35,7 @@ router.get("/", async (_req, res) => {
     prisma.client.count({ where: { joinedAt: { gte: monthStart } } }),
     prisma.client.findMany({
       where: {
+        anonymizedAt: null,
         memberships: { none: { endDate: { gt: limit } } },
         OR: [
           // Clientes activos con un plan que no se renueva solo

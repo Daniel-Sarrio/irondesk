@@ -44,8 +44,8 @@ router.post("/", async (req, res) => {
   // Todo o nada: si falla algo, no se guarda ni la membresía ni el pago
   const membership = await prisma.$transaction(async (tx) => {
     // Si el cliente estaba de baja, al contratar un plan vuelve a estar activo
-    // (y si el cliente no existe, esto lanza el error 404)
-    await tx.client.update({ where: { id: clientId }, data: { status: "ACTIVE" } });
+    // (y si el cliente no existe o se borró por RGPD, esto lanza el error 404)
+    await tx.client.update({ where: { id: clientId, anonymizedAt: null }, data: { status: "ACTIVE" } });
 
     const created = await tx.membership.create({
       data: { clientId, planId, startDate, endDate, autoRenew: plan.autoRenew },
@@ -81,8 +81,8 @@ router.post("/:id/payment", async (req, res) => {
     .object({ method: paymentMethod, status: z.enum(["PAID", "PENDING"]) })
     .parse(req.body);
 
-  const membership = await prisma.membership.findUniqueOrThrow({
-    where: { id },
+  const membership = await prisma.membership.findFirstOrThrow({
+    where: { id, client: { anonymizedAt: null } },
     include: { plan: true, _count: { select: { payments: true } } },
   });
   if (membership._count.payments > 0) {

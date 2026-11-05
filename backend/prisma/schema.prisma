@@ -16,7 +16,7 @@ datasource db {
 // o caducada NO se guarda aquí: se calcula a partir de Membership.endDate.
 enum ClientStatus {
   ACTIVE
-  INACTIVE  // dado de baja
+  INACTIVE // dado de baja
 }
 
 enum PaymentMethod {
@@ -58,7 +58,7 @@ model Plan {
   name         String
   description  String?
   price        Decimal      @db.Decimal(10, 2)
-  durationDays Int          // 30 = mensual, 90 = trimestral, 365 = anual...
+  durationDays Int // 30 = mensual, 90 = trimestral, 365 = anual...
   active       Boolean      @default(true)
   // Cuota recurrente: al terminar cada periodo empieza otro solo, con su pago
   // pendiente, hasta que el cliente se da de baja (ver src/utils/renewals.ts)
@@ -67,23 +67,27 @@ model Plan {
 }
 
 model Client {
-  id              Int           @id @default(autoincrement())
-  memberNumber    Int           @unique @default(autoincrement()) // nº de socio
-  firstName       String
-  lastName        String
-  email           String?
-  phone           String?
-  dni             String?
-  birthDate       DateTime?
-  status          ClientStatus  @default(ACTIVE)
-  joinedAt        DateTime      @default(now()) // cuándo se dio de alta
-  notes           String?
-  consentGivenAt  DateTime?     // consentimiento RGPD
-  memberships     Membership[]
-  payments        Payment[]
-  routines        Routine[]
-  sales           Sale[]
-  measurements    BodyMeasurement[]
+  id             Int               @id @default(autoincrement())
+  memberNumber   Int               @unique @default(autoincrement()) // nº de socio
+  firstName      String
+  lastName       String
+  email          String?
+  phone          String?
+  dni            String?
+  birthDate      DateTime?
+  status         ClientStatus      @default(ACTIVE)
+  joinedAt       DateTime          @default(now()) // cuándo se dio de alta
+  notes          String?
+  consentGivenAt DateTime? // consentimiento RGPD
+  // Derecho de supresión (RGPD): sus datos personales se borraron en esta fecha.
+  // Se conservan sus pagos cobrados, ya anónimos, porque la contabilidad se
+  // guarda 6 años. Un cliente así no aparece en ninguna lista.
+  anonymizedAt   DateTime?
+  memberships    Membership[]
+  payments       Payment[]
+  routines       Routine[]
+  sales          Sale[]
+  measurements   BodyMeasurement[]
 
   @@index([lastName, firstName])
 }
@@ -141,10 +145,10 @@ model Routine {
 model RoutineExercise {
   id        Int     @id @default(autoincrement())
   routineId Int
-  day       String  // "Día 1", "Lunes", "Pierna"...
+  day       String // "Día 1", "Lunes", "Pierna"...
   name      String
   sets      Int
-  reps      String  // texto para permitir "8-10" o "al fallo"
+  reps      String // texto para permitir "8-10" o "al fallo"
   notes     String?
   position  Int     @default(0)
   routine   Routine @relation(fields: [routineId], references: [id], onDelete: Cascade)
@@ -155,7 +159,7 @@ model RoutineExercise {
 model Product {
   id        Int        @id @default(autoincrement())
   name      String
-  category  String?    // "Suplementos", "Bebidas"...
+  category  String? // "Suplementos", "Bebidas"...
   price     Decimal    @db.Decimal(10, 2)
   stock     Int        @default(0)
   minStock  Int        @default(0) // por debajo de esto salta el aviso
@@ -165,7 +169,7 @@ model Product {
 
 model Sale {
   id        Int           @id @default(autoincrement())
-  clientId  Int?          // opcional: venta a alguien que no es socio
+  clientId  Int? // opcional: venta a alguien que no es socio
   total     Decimal       @db.Decimal(10, 2)
   method    PaymentMethod
   createdAt DateTime      @default(now())
@@ -203,14 +207,14 @@ model BodyMeasurement {
 // ---------- Cierre de caja ----------
 
 model CashClosing {
-  id             Int           @id @default(autoincrement())
-  date           DateTime      @unique @db.Date // un cierre por día
-  expectedCash   Decimal       @db.Decimal(10, 2) // lo que dice la app
-  expectedCard   Decimal       @db.Decimal(10, 2)
-  expectedTransfer Decimal     @db.Decimal(10, 2)
-  countedCash    Decimal       @db.Decimal(10, 2) // lo que hay realmente en la caja
-  notes          String?
-  closedAt       DateTime      @default(now())
-  adminId        Int
-  admin          Admin         @relation(fields: [adminId], references: [id])
+  id               Int      @id @default(autoincrement())
+  date             DateTime @unique @db.Date // un cierre por día
+  expectedCash     Decimal  @db.Decimal(10, 2) // lo que dice la app
+  expectedCard     Decimal  @db.Decimal(10, 2)
+  expectedTransfer Decimal  @db.Decimal(10, 2)
+  countedCash      Decimal  @db.Decimal(10, 2) // lo que hay realmente en la caja
+  notes            String?
+  closedAt         DateTime @default(now())
+  adminId          Int
+  admin            Admin    @relation(fields: [adminId], references: [id])
 }
