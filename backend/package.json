@@ -10,7 +10,7 @@
     "db:seed": "tsx --env-file=.env prisma/seed.ts",
     "db:seed:demo": "tsx --env-file=.env prisma/seed.ts --demo",
     "db:studio": "prisma studio",
-    "test": "tsx --env-file=.env --test test/*.test.ts"
+    "test": "tsx --env-file=.env --test --test-concurrency=1 test/*.test.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.0.0",
