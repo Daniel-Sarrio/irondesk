@@ -45,7 +45,7 @@ npm install
 npm run db:migrate -- --name init   # crea las tablas
 npm run db:seed                     # crea el administrador y unos planes de ejemplo
 npm run db:seed:demo                # opcional: 40 clientes FALSOS para probar
-npm run dev                         # http://localhost:4000/api/health
+npm run dev                         # http://localhost:4100/api/health
 ```
 
 **3. Frontend** (en otra terminal)

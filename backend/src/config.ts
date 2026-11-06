@@ -4,7 +4,7 @@ import { z } from "zod";
 // en lugar de fallar más tarde con un error raro.
 // (DATABASE_URL la lee Prisma directamente.)
 const envSchema = z.object({
-  PORT: z.coerce.number().default(4000),
+  PORT: z.coerce.number().default(4100),
   NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
   JWT_SECRET: z.string().min(16, "debe tener al menos 16 caracteres"),
 });
