@@ -11,7 +11,7 @@ import jwt from "jsonwebtoken";
 import { app } from "../src/app";
 import { config } from "../src/config";
 import { prisma } from "../src/prisma";
-import { addDays, startOfToday } from "../src/utils/dates";
+import { addDays, addMonths, startOfToday } from "../src/utils/dates";
 import { renewMemberships } from "../src/utils/renewals";
 
 let server: Server;
@@ -167,5 +167,31 @@ describe("quitar periodos y cambiar el plan", () => {
     const expiring = (await call("GET", "/dashboard")).data.expiringSoon.map((c: { id: number }) => c.id);
     assert.ok(!expiring.includes(recurring.client.id));
     assert.ok(expiring.includes(normal.client.id));
+  });
+});
+
+describe("planes en meses de calendario", () => {
+  test("un plan mensual se renueva por meses, no cada 30 días", async () => {
+    const plan = (
+      await call("POST", "/plans", { name: "Plan de prueba", price: 30, duration: 1, durationUnit: "MONTHS", autoRenew: true })
+    ).data;
+    const client = (await call("POST", "/clients", { firstName: "Prueba", lastName: "Renovación" })).data;
+    createdPlans.push(plan.id);
+    createdClients.push(client.id);
+
+    // Empieza el día 1 del mes pasado: cubre ese mes entero
+    const firstOfLastMonth = addMonths(new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1)), -1);
+    await call("POST", "/memberships", {
+      clientId: client.id,
+      planId: plan.id,
+      startDate: firstOfLastMonth.toISOString().slice(0, 10),
+      payment: { method: "CASH", status: "PAID" },
+    });
+
+    assert.equal(await renew(client.id), 1);
+    const next = await lastMembership(client.id);
+    const firstOfThisMonth = addMonths(firstOfLastMonth, 1);
+    assert.deepEqual(next.startDate, firstOfThisMonth);
+    assert.deepEqual(next.endDate, addDays(addMonths(firstOfThisMonth, 1), -1)); // último día de este mes
   });
 });
