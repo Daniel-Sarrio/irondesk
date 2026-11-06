@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import { api } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
-import { formatMoney, methodLabel } from "@/lib/format";
+import { formatDuration, formatMoney, methodLabel } from "@/lib/format";
 import type { Plan, PaymentMethod } from "@/lib/types";
 import { Button, Choice, ErrorNote, Field, Input, Loading, Select } from "./ui";
 
@@ -71,7 +71,7 @@ export function MembershipForm({ clientId, renewing, onSaved, onCancel }: Props)
         <Select value={selectedId} onChange={(e) => setPlanId(e.target.value)} autoFocus>
           {activePlans.map((plan) => (
             <option key={plan.id} value={plan.id}>
-              {plan.name} — {formatMoney(plan.price)}, {plan.durationDays} días
+              {plan.name} — {formatMoney(plan.price)}, {formatDuration(plan)}
             </option>
           ))}
         </Select>
@@ -86,7 +86,7 @@ export function MembershipForm({ clientId, renewing, onSaved, onCancel }: Props)
 
       {selected.autoRenew && (
         <p className="rounded-md bg-verde-suave px-3 py-2 text-sm text-verde-tinta">
-          Cuota recurrente: cada {selected.durationDays} días empezará un periodo nuevo con su pago pendiente, hasta
+          Cuota recurrente: cada {formatDuration(selected)} empezará un periodo nuevo con su pago pendiente, hasta
           que el cliente se dé de baja.
         </p>
       )}

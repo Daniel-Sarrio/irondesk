@@ -30,7 +30,7 @@ async function call(method: string, path: string, body?: unknown) {
 
 // Un plan de 30 € y un cliente nuevos para cada prueba
 async function setup() {
-  const plan = (await call("POST", "/plans", { name: "Plan de prueba", price: 30, durationDays: 30 })).data;
+  const plan = (await call("POST", "/plans", { name: "Plan de prueba", price: 30, duration: 30, durationUnit: "DAYS" })).data;
   const client = (await call("POST", "/clients", { firstName: "Prueba", lastName: "Automática" })).data;
   createdPlans.push(plan.id);
   createdClients.push(client.id);
@@ -44,7 +44,7 @@ async function assignPlan(clientId: number, planId: number, status: "PAID" | "PE
 }
 
 function setPrice(plan: { id: number; name: string }, price: number) {
-  return call("PUT", `/plans/${plan.id}`, { name: plan.name, description: "", price, durationDays: 30, active: true });
+  return call("PUT", `/plans/${plan.id}`, { name: plan.name, description: "", price, duration: 30, durationUnit: "DAYS", active: true });
 }
 
 async function amountOf(paymentId: number) {

@@ -1,4 +1,4 @@
-import type { ClientState, PaymentMethod, Tone } from "./types";
+import type { ClientState, DurationUnit, PaymentMethod, Tone } from "./types";
 
 // Fechas de calendario (inicio y fin de membresías, nacimiento): se guardan
 // a las 00:00 UTC, así que se muestran en UTC para que no cambien de día.
@@ -53,6 +53,12 @@ export function describeRemaining(endDate: string): string {
   if (days === 0) return "Caduca hoy";
   if (days === -1) return "Caducó ayer";
   return `Caducó hace ${-days} días`;
+}
+
+// "1 mes", "3 meses", "1 día", "10 días"
+export function formatDuration({ duration, durationUnit }: { duration: number; durationUnit: DurationUnit }): string {
+  if (durationUnit === "MONTHS") return duration === 1 ? "1 mes" : `${duration} meses`;
+  return duration === 1 ? "1 día" : `${duration} días`;
 }
 
 export const methodLabel: Record<PaymentMethod, string> = {

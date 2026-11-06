@@ -1,6 +1,7 @@
 import type { Plan, Prisma, PrismaClient } from "@prisma/client";
 import { prisma } from "../prisma";
 import { addDays, startOfToday } from "./dates";
+import { periodEnd } from "./memberships";
 
 // Cuotas sin pagar a partir de las cuales se deja de renovar automáticamente.
 // Así, un cliente que deja de venir sin avisar no acumula deudas sin fin:
@@ -22,7 +23,7 @@ export async function createRenewal(
       clientId,
       planId: plan.id,
       startDate,
-      endDate: addDays(startDate, plan.durationDays - 1),
+      endDate: periodEnd(startDate, plan),
       autoRenew: true,
     },
     include: { plan: true },

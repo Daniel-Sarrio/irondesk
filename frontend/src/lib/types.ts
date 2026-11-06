@@ -5,6 +5,7 @@ export type Tone = "ok" | "warn" | "bad" | "neutral";
 export type ClientState = "active" | "expiring" | "expired" | "none" | "inactive" | "leaving";
 export type PaymentMethod = "CASH" | "CARD" | "TRANSFER";
 export type PaymentStatus = "PAID" | "PENDING";
+export type DurationUnit = "DAYS" | "MONTHS"; // los meses son de calendario
 
 export interface Admin {
   id: number;
@@ -17,7 +18,8 @@ export interface Plan {
   name: string;
   description: string | null;
   price: string; // Prisma envía los Decimal como texto: "30.00"
-  durationDays: number;
+  duration: number; // con durationUnit: 1 mes, 3 meses, 10 días...
+  durationUnit: DurationUnit;
   active: boolean;
   autoRenew: boolean; // cuota recurrente: se renueva sola al terminar cada periodo
   _count?: { memberships: number };

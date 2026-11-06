@@ -6,19 +6,26 @@ import { idParam, optionalText, price } from "../utils/validation";
 
 const router = Router();
 
-const planSchema = z.object({
-  name: z.string().trim().min(1, "El nombre es obligatorio"),
-  description: optionalText,
-  price,
-  durationDays: z.coerce.number().int().min(1, "Mínimo 1 día").max(3650, "Máximo 3650 días"),
-  active: z.boolean().optional(),
-  autoRenew: z.boolean().optional(), // cuota recurrente (ver src/utils/renewals.ts)
-});
+const planSchema = z
+  .object({
+    name: z.string().trim().min(1, "El nombre es obligatorio"),
+    description: optionalText,
+    price,
+    // 1 mes, 3 meses, 12 meses... o días para bonos (ver periodEnd en utils/memberships.ts)
+    duration: z.coerce.number().int("Tiene que ser un número entero").min(1, "Mínimo 1"),
+    durationUnit: z.enum(["DAYS", "MONTHS"]),
+    active: z.boolean().optional(),
+    autoRenew: z.boolean().optional(), // cuota recurrente (ver src/utils/renewals.ts)
+  })
+  .refine((plan) => plan.duration <= (plan.durationUnit === "MONTHS" ? 120 : 3650), {
+    message: "Como mucho 120 meses o 3650 días",
+    path: ["duration"],
+  });
 
 // GET /api/plans  (todos, también los desactivados)
 router.get("/", async (_req, res) => {
   const plans = await prisma.plan.findMany({
-    orderBy: [{ durationDays: "asc" }, { price: "asc" }],
+    orderBy: [{ durationUnit: "asc" }, { duration: "asc" }, { price: "asc" }],
     include: { _count: { select: { memberships: true } } },
   });
   res.json(plans);

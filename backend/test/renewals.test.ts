@@ -33,7 +33,7 @@ async function call(method: string, path: string, body?: unknown) {
 
 // Plan de 30 días a 30 € (recurrente o no) y un cliente nuevo
 async function setup(autoRenew: boolean) {
-  const plan = (await call("POST", "/plans", { name: "Plan de prueba", price: 30, durationDays: 30, autoRenew })).data;
+  const plan = (await call("POST", "/plans", { name: "Plan de prueba", price: 30, duration: 30, durationUnit: "DAYS", autoRenew })).data;
   const client = (await call("POST", "/clients", { firstName: "Prueba", lastName: "Renovación" })).data;
   createdPlans.push(plan.id);
   createdClients.push(client.id);
@@ -150,7 +150,7 @@ describe("quitar periodos y cambiar el plan", () => {
     const current = await assign(client.id, plan.id, 5);
     const old = await assign(other.id, plan.id, 40);
 
-    await call("PUT", `/plans/${plan.id}`, { name: plan.name, description: "", price: 30, durationDays: 30, autoRenew: true });
+    await call("PUT", `/plans/${plan.id}`, { name: plan.name, description: "", price: 30, duration: 30, durationUnit: "DAYS", autoRenew: true });
     assert.equal((await prisma.membership.findUniqueOrThrow({ where: { id: current.id } })).autoRenew, true);
     assert.equal((await prisma.membership.findUniqueOrThrow({ where: { id: old.id } })).autoRenew, false);
   });

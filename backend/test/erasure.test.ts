@@ -29,7 +29,7 @@ async function call(method: string, path: string, body?: unknown) {
 
 // Un cliente con datos personales, un plan cobrado y un cobro suelto pendiente
 async function setup() {
-  const plan = (await call("POST", "/plans", { name: "Plan de prueba", price: 30, durationDays: 30, autoRenew: true })).data;
+  const plan = (await call("POST", "/plans", { name: "Plan de prueba", price: 30, duration: 30, durationUnit: "DAYS", autoRenew: true })).data;
   const client = (
     await call("POST", "/clients", {
       firstName: "Prueba",

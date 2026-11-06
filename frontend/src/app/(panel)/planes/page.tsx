@@ -4,8 +4,8 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import { api, ApiError } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
-import { formatMoney } from "@/lib/format";
-import type { Plan } from "@/lib/types";
+import { formatDuration, formatMoney } from "@/lib/format";
+import type { DurationUnit, Plan } from "@/lib/types";
 import {
   Button,
   Choice,
@@ -16,6 +16,7 @@ import {
   Loading,
   Modal,
   PageHeader,
+  Select,
   Status,
   TableWrap,
   td,
@@ -46,7 +47,8 @@ export default function PlanesPage() {
         name: plan.name,
         description: plan.description ?? "",
         price: Number(plan.price),
-        durationDays: plan.durationDays,
+        duration: plan.duration,
+        durationUnit: plan.durationUnit,
         active: !plan.active,
       }),
     );
@@ -116,7 +118,7 @@ export default function PlanesPage() {
                     {plan.description && <p className="text-sm text-tinta-suave">{plan.description}</p>}
                   </td>
                   <td className={td}>
-                    {plan.durationDays} días
+                    {formatDuration(plan)}
                     {plan.autoRenew && (
                       <span className="mt-0.5 flex items-center gap-1 text-sm text-verde-tinta">
                         <IconRenew className="size-3.5" />
@@ -172,7 +174,8 @@ function PlanForm({ plan, onSaved, onCancel }: { plan?: Plan; onSaved: () => voi
     name: plan?.name ?? "",
     description: plan?.description ?? "",
     price: plan ? String(Number(plan.price)) : "",
-    durationDays: plan ? String(plan.durationDays) : "30",
+    duration: plan ? String(plan.duration) : "1",
+    durationUnit: plan?.durationUnit ?? ("MONTHS" as DurationUnit),
     active: plan?.active ?? true,
     autoRenew: plan?.autoRenew ?? false,
   });
@@ -194,7 +197,8 @@ function PlanForm({ plan, onSaved, onCancel }: { plan?: Plan; onSaved: () => voi
       name: form.name,
       description: form.description,
       price: Number(form.price),
-      durationDays: Number(form.durationDays),
+      duration: Number(form.duration),
+      durationUnit: form.durationUnit,
       active: form.active,
       autoRenew: form.autoRenew,
     };
@@ -238,18 +242,29 @@ function PlanForm({ plan, onSaved, onCancel }: { plan?: Plan; onSaved: () => voi
           />
         </Field>
         <Field
-          label="Duración (días)"
-          error={fieldErrors.durationDays}
-          hint="30 es un mes, 90 un trimestre, 365 un año."
+          label="Duración"
+          error={fieldErrors.duration}
+          hint="Meses de calendario: mensual = 1, trimestral = 3, anual = 12. Días para bonos."
         >
-          <Input
-            type="number"
-            required
-            min="1"
-            step="1"
-            value={form.durationDays}
-            onChange={(e) => set("durationDays", e.target.value)}
-          />
+          <div className="flex gap-2">
+            <Input
+              type="number"
+              required
+              min="1"
+              step="1"
+              value={form.duration}
+              onChange={(e) => set("duration", e.target.value)}
+            />
+            <Select
+              aria-label="Unidad"
+              className="w-auto"
+              value={form.durationUnit}
+              onChange={(e) => set("durationUnit", e.target.value as DurationUnit)}
+            >
+              <option value="MONTHS">meses</option>
+              <option value="DAYS">días</option>
+            </Select>
+          </div>
         </Field>
       </div>
 

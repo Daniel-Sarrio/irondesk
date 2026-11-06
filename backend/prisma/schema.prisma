@@ -25,6 +25,13 @@ enum PaymentMethod {
   TRANSFER
 }
 
+// Unidad de la duración de un plan. Los meses son de calendario: un plan
+// mensual que empieza el día 5 se renueva siempre el día 5.
+enum DurationUnit {
+  DAYS
+  MONTHS
+}
+
 enum PaymentStatus {
   PAID
   PENDING
@@ -58,7 +65,8 @@ model Plan {
   name         String
   description  String?
   price        Decimal      @db.Decimal(10, 2)
-  durationDays Int // 30 = mensual, 90 = trimestral, 365 = anual...
+  duration     Int // con durationUnit: 1 mes = mensual, 3 meses = trimestral, 10 días = bono...
+  durationUnit DurationUnit @default(DAYS)
   active       Boolean      @default(true)
   // Cuota recurrente: al terminar cada periodo empieza otro solo, con su pago
   // pendiente, hasta que el cliente se da de baja (ver src/utils/renewals.ts)

@@ -36,7 +36,7 @@ router.post("/", async (req, res) => {
   });
 
   const { startDate, endDate } = calculateMembershipDates(
-    plan.durationDays,
+    plan,
     lastMembership?.endDate ?? null,
     requestedStart ? toDateOnly(requestedStart) : undefined,
   );

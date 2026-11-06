@@ -42,9 +42,9 @@ async function seedBase() {
   if ((await prisma.plan.count()) === 0) {
     await prisma.plan.createMany({
       data: [
-        { name: "Mensual", description: "Cuota mensual: se renueva sola cada 30 días", price: 30, durationDays: 30, autoRenew: true },
-        { name: "Trimestral", description: "Acceso libre durante 90 días", price: 80, durationDays: 90 },
-        { name: "Anual", description: "Acceso libre durante 365 días", price: 280, durationDays: 365 },
+        { name: "Mensual", description: "Cuota mensual: se renueva sola cada mes", price: 30, duration: 1, durationUnit: "MONTHS", autoRenew: true },
+        { name: "Trimestral", description: "Acceso libre durante 3 meses", price: 80, duration: 3, durationUnit: "MONTHS" },
+        { name: "Anual", description: "Acceso libre durante 12 meses", price: 280, duration: 12, durationUnit: "MONTHS" },
       ],
     });
   }
@@ -65,7 +65,7 @@ async function seedDemo() {
     const plan = pick(plans);
     // Empieza hace entre 0 y 120 días: sale una mezcla de activos, por caducar y caducados
     const start = addDays(today, -Math.floor(Math.random() * 120));
-    const { startDate, endDate } = calculateMembershipDates(plan.durationDays, null, start);
+    const { startDate, endDate } = calculateMembershipDates(plan, null, start);
     const joinedAt = addDays(startDate, -Math.floor(Math.random() * 30));
     const isPaid = Math.random() > 0.15;
 
