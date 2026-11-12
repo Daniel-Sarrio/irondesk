@@ -11,6 +11,8 @@ import planRoutes from "./routes/plans";
 import membershipRoutes from "./routes/memberships";
 import paymentRoutes from "./routes/payments";
 import dashboardRoutes from "./routes/dashboard";
+import productRoutes from "./routes/products";
+import variantRoutes from "./routes/variants";
 
 export const app = express();
 
@@ -43,6 +45,8 @@ app.use("/api/plans", planRoutes);
 app.use("/api/memberships", membershipRoutes);
 app.use("/api/payments", paymentRoutes);
 app.use("/api/dashboard", dashboardRoutes);
+app.use("/api/products", productRoutes);
+app.use("/api/variants", variantRoutes);
 
 app.use("/api", (_req, res) => {
   res.status(404).json({ error: "Ruta no encontrada" });

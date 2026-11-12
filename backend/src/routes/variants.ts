@@ -1,0 +1,64 @@
+import { Router } from "express";
+import { z } from "zod";
+import { prisma } from "../prisma";
+import { sameName } from "../utils/products";
+import { idParam, optionalText, price, units } from "../utils/validation";
+
+const router = Router();
+
+// El stock no se edita aquí: cambia con las ventas y con POST /:id/stock,
+// para que cada cambio quede en el historial.
+const variantSchema = z.object({
+  name: optionalText,
+  price,
+  minStock: units,
+  active: z.boolean().optional(),
+});
+
+// PUT /api/variants/7
+router.put("/:id", async (req, res) => {
+  const id = idParam.parse(req.params.id);
+  const data = variantSchema.parse(req.body);
+  const variant = await prisma.productVariant.findUniqueOrThrow({ where: { id } });
+  const siblings = await prisma.productVariant.findMany({ where: { productId: variant.productId, id: { not: id } } });
+
+  // Solo un producto con una única versión puede dejarla sin nombre
+  if (!data.name && siblings.length > 0) {
+    res.status(400).json({
+      error: "Datos no válidos",
+      details: [{ field: "name", message: "Ponle nombre: este producto tiene más versiones" }],
+    });
+    return;
+  }
+  if (data.name && siblings.some((other) => sameName(other.name, data.name))) {
+    res.status(409).json({ error: "Ya hay otra versión con este nombre." });
+    return;
+  }
+
+  res.json(await prisma.productVariant.update({ where: { id }, data }));
+});
+
+// Igual que los productos: con ventas no se borra, se desactiva.
+// Sin ventas se borra con su historial de stock.
+router.delete("/:id", async (req, res) => {
+  const id = idParam.parse(req.params.id);
+  const variant = await prisma.productVariant.findUniqueOrThrow({
+    where: { id },
+    include: { _count: { select: { saleItems: true } } },
+  });
+
+  if (variant._count.saleItems > 0) {
+    res.status(409).json({ error: "Esta versión tiene ventas. Desactívala en lugar de borrarla." });
+    return;
+  }
+  const siblings = await prisma.productVariant.count({ where: { productId: variant.productId } });
+  if (siblings === 1) {
+    res.status(409).json({ error: "Es la única versión del producto. Si ya no lo vendes, borra o desactiva el producto." });
+    return;
+  }
+
+  await prisma.productVariant.delete({ where: { id } });
+  res.status(204).end();
+});
+
+export default router;

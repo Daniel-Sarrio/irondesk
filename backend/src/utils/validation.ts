@@ -40,6 +40,14 @@ export const price = z.coerce
   .max(MAX_EUROS, "El máximo es 99.999,99 €")
   .refine(hasCents, "Como mucho 2 decimales");
 
+// Unidades de un artículo (stock, mínimo de aviso, cantidad vendida...):
+// siempre un número entero, nunca negativo
+export const units = z.coerce
+  .number()
+  .int("Tiene que ser un número entero")
+  .min(0, "No puede ser negativo")
+  .max(100_000, "El máximo es 100.000");
+
 // Importe de un pago (siempre mayor que 0)
 export const amount = z.coerce
   .number()
