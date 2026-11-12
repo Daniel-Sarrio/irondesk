@@ -138,6 +138,7 @@ DATABASE_URL="postgresql://postgres:TU_CONTRASEÑA@localhost:5432/irondesk"
 - **El estado de un cliente se calcula.** En la base de datos solo se guarda si está de baja. Que esté activo, por caducar o caducado depende de la fecha de fin de su última membresía.
 - **Fechas de membresías.** Una membresía cubre desde el día de inicio hasta el de fin, ambos incluidos: un plan de 30 días que empieza el día 1 termina el día 30. Se guardan como días de calendario (00:00 UTC), sin depender de la zona horaria del servidor.
 - **Dinero.** Los importes son `Decimal` en PostgreSQL, nunca `float`.
+- **El frontend usa webpack, no Turbopack.** Turbopack necesita un binario nativo de Next.js que el *Control inteligente de aplicaciones* de Windows bloquea. Por eso `npm run dev` y `npm run build` llevan `--webpack`, y Tailwind se procesa con PostCSS (`frontend/postcss.config.mjs`).
 
 ## Estructura
 

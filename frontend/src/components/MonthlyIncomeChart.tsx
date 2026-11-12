@@ -13,6 +13,7 @@ import {
   formatPercentChange,
   monthYear,
 } from "@/lib/format";
+import { incomeChange, summarizeIncome } from "@/lib/income";
 import type { MonthlyIncome } from "@/lib/types";
 import { Button, EmptyState, ErrorNote, Loading, SectionTitle, card, td, th, tr } from "./ui";
 import { IconPayments } from "./icons";
@@ -74,41 +75,16 @@ export function MonthlyIncomeChart({ refreshKey }: Props) {
 
 type Tag = "mejor" | "peor" | "en curso";
 
-/**
- * Mejor mes, peor mes, media y variación del último mes completo.
- * - El mes en curso (el último de la lista) no cuenta: está a medias.
- * - Los meses anteriores al primer cobro tampoco, para que el peor mes
- *   no sea siempre un 0 de antes de empezar a usar la app.
- */
-function summarize(rows: MonthlyIncome[]) {
-  const current = rows[rows.length - 1];
-  const complete = rows.slice(0, -1);
-  const firstWithPayments = complete.findIndex((row) => row.count > 0);
-  const counted = firstWithPayments === -1 ? [] : complete.slice(firstWithPayments);
-
-  if (counted.length === 0) return { current, counted, best: null, worst: null, average: 0, last: null, previous: null };
-
-  // Si hay empate, se queda el primero
-  const best = counted.reduce((a, b) => (b.total > a.total ? b : a));
-  const worst = counted.reduce((a, b) => (b.total < a.total ? b : a));
-  const average = counted.reduce((sum, row) => sum + row.total, 0) / counted.length;
-  const last = counted[counted.length - 1];
-  const previous = counted.length >= 2 ? counted[counted.length - 2] : null;
-
-  return { current, counted, best, worst, average, last, previous };
-}
-
 // ---------- Gráfico + resumen + tabla ----------
 
 function ChartAndSummary({ rows }: { rows: MonthlyIncome[] }) {
-  const { current, counted, best, worst, average, last, previous } = summarize(rows);
-  // Con un solo mes completo, mejor y peor serían el mismo: no se marca el peor
-  const showWorst = worst !== null && worst !== best;
+  // Los cálculos están en lib/income.ts (y tienen sus tests)
+  const { current, counted, best, worst, average, last, previous } = summarizeIncome(rows);
 
   function tagOf(row: MonthlyIncome): Tag | null {
     if (row === current) return "en curso";
     if (row === best) return "mejor";
-    if (showWorst && row === worst) return "peor";
+    if (row === worst) return "peor";
     return null;
   }
 
@@ -116,7 +92,7 @@ function ChartAndSummary({ rows }: { rows: MonthlyIncome[] }) {
   const ariaLabel = [
     `Gráfico de barras con lo cobrado cada mes, ${range}.`,
     best && `Mejor mes: ${formatMonthLong(best.month)}, ${formatMoney(best.total)}.`,
-    showWorst && `Peor mes: ${formatMonthLong(worst.month)}, ${formatMoney(worst.total)}.`,
+    worst && `Peor mes: ${formatMonthLong(worst.month)}, ${formatMoney(worst.total)}.`,
     `${capitalize(formatMonthLong(current.month))} está en curso: ${formatMoney(current.total)} hasta hoy.`,
   ]
     .filter(Boolean)
@@ -168,7 +144,7 @@ function ChartAndSummary({ rows }: { rows: MonthlyIncome[] }) {
           current={current}
           countedMonths={counted.length}
           best={best}
-          worst={showWorst ? worst : null}
+          worst={worst}
           average={average}
           last={last}
           previous={previous}
@@ -234,6 +210,8 @@ function Summary({
     );
   }
 
+  const change = previous ? incomeChange(last, previous) : null;
+
   return (
     <div className="space-y-3 text-sm">
       <dl className="space-y-3">
@@ -255,13 +233,13 @@ function Summary({
         <SummaryItem label={`${capitalize(formatMonthLong(last.month))} frente al mes anterior`}>
           {!previous ? (
             "Sin mes anterior para comparar"
-          ) : previous.total === 0 ? (
+          ) : change === null ? (
             <>
               {formatMoney(last.total)} <span className="text-tinta-suave">(el mes anterior fue 0 €)</span>
             </>
           ) : (
             <>
-              {formatPercentChange((last.total - previous.total) / previous.total)}{" "}
+              {formatPercentChange(change)}{" "}
               <span className="text-tinta-suave">
                 ({formatMoney(last.total)} frente a {formatMoney(previous.total)})
               </span>
