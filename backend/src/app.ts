@@ -15,6 +15,7 @@ import dashboardRoutes from "./routes/dashboard";
 import productRoutes from "./routes/products";
 import variantRoutes from "./routes/variants";
 import saleRoutes from "./routes/sales";
+import cashRoutes from "./routes/cash";
 
 export const app = express();
 
@@ -50,6 +51,7 @@ app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/products", productRoutes);
 app.use("/api/variants", variantRoutes);
 app.use("/api/sales", saleRoutes);
+app.use("/api/cash", cashRoutes);
 
 // Imágenes de los productos. Están detrás de requireAuth (solo las ve quien ha
 // iniciado sesión) y pasan por el rewrite de Next.js como el resto de /api.

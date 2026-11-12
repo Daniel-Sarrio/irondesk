@@ -1,9 +1,18 @@
-import type { Prisma } from "@prisma/client";
-import { GYM_TIME_ZONE } from "./dates";
+import { Prisma } from "@prisma/client";
+import type { PaymentMethod } from "@prisma/client";
+import { prisma } from "../prisma";
+import { addDays, addMonths, GYM_TIME_ZONE, startOfDayInGym } from "./dates";
+import { displayName } from "./products";
 
-// Ingresos agrupados por mes.
-// Los meses se cuentan en la hora del gimnasio (Europe/Madrid), no en UTC:
-// un cobro a las 00:30 del día 1 es de ese mes, aunque en UTC aún sea el anterior.
+// Lo ingresado por el gimnasio: cuotas (pagos cobrados) y ventas de productos.
+// Este archivo es el ÚNICO sitio donde se consultan los ingresos. El gráfico
+// mensual, el "cobrado este mes" de Hoy y la caja del día usan listIncome, así
+// que siempre cuadran entre sí. Los totales no se guardan en ninguna tabla.
+//
+// Los días y los meses se cuentan en la hora del gimnasio (Europe/Madrid), no
+// en UTC: un cobro a las 00:30 del día 1 es de ese mes, aunque en UTC aún sea el anterior.
+
+// ---------- Rangos de fechas ----------
 
 const yearMonth = new Intl.DateTimeFormat("en-US", {
   timeZone: GYM_TIME_ZONE,
@@ -38,7 +47,143 @@ export function lastMonthKeys(count: number, now: Date = new Date()): string[] {
   return keys;
 }
 
-// Un ingreso cualquiera: hoy son pagos de cuotas; más adelante, también ventas de artículos
+// Un rango de momentos: desde `from` (incluido) hasta `to` (sin incluir)
+export interface Range {
+  from: Date;
+  to: Date;
+}
+
+// Meses completos en Madrid: monthsRange("2026-09", "2026-11") va del
+// 1 de septiembre a las 00:00 al 1 de diciembre a las 00:00 (hora de Madrid)
+export function monthsRange(firstKey: string, lastKey: string = firstKey): Range {
+  return {
+    from: startOfDayInGym(monthStartUtc(firstKey)),
+    to: startOfDayInGym(addMonths(monthStartUtc(lastKey), 1)),
+  };
+}
+
+// Un día en Madrid: dayRange("2026-11-12") va de las 00:00 del 12 a las 00:00 del 13
+export function dayRange(day: string): Range {
+  const midnightUtc = new Date(`${day}T00:00:00Z`);
+  return { from: startOfDayInGym(midnightUtc), to: startOfDayInGym(addDays(midnightUtc, 1)) };
+}
+
+// ---------- La consulta de ingresos ----------
+
+export type IncomeSource = "FEES" | "PRODUCTS"; // cuotas | ventas de productos
+
+export interface IncomeEntry {
+  source: IncomeSource;
+  id: number; // id del pago o de la venta
+  date: Date;
+  method: PaymentMethod;
+  amount: Prisma.Decimal;
+  description: string; // concepto del pago o artículos vendidos
+  client: { id: number; firstName: string; lastName: string; anonymizedAt: Date | null } | null;
+}
+
+const clientFields = { select: { id: true, firstName: true, lastName: true, anonymizedAt: true } } as const;
+
+/**
+ * Todo lo ingresado en un rango, del más antiguo al más reciente:
+ * - cuotas: pagos cobrados (PAID), por la fecha de cobro (paidAt);
+ * - productos: ventas no anuladas (ACTIVE), por la fecha de la venta.
+ */
+export async function listIncome({ from, to }: Range): Promise<IncomeEntry[]> {
+  const [payments, sales] = await Promise.all([
+    prisma.payment.findMany({
+      where: { status: "PAID", paidAt: { gte: from, lt: to } },
+      include: { client: clientFields },
+    }),
+    prisma.sale.findMany({
+      where: { status: "ACTIVE", createdAt: { gte: from, lt: to } },
+      include: { client: clientFields, items: { orderBy: { id: "asc" } } },
+    }),
+  ]);
+
+  const entries: IncomeEntry[] = [
+    ...payments.map((payment) => ({
+      source: "FEES" as const,
+      id: payment.id,
+      date: payment.paidAt!, // un pago cobrado siempre tiene paidAt
+      method: payment.method,
+      amount: payment.amount,
+      description: payment.concept ?? "Pago",
+      client: payment.client,
+    })),
+    ...sales.map((sale) => ({
+      source: "PRODUCTS" as const,
+      id: sale.id,
+      date: sale.createdAt,
+      method: sale.method,
+      amount: sale.total,
+      // "2 × Creatina 1 kg, 1 × Shaker"
+      description: sale.items
+        .map((item) => `${item.quantity} × ${displayName(item.productName, item.variantName)}`)
+        .join(", "),
+      client: sale.client,
+    })),
+  ];
+
+  return entries.sort((a, b) => a.date.getTime() - b.date.getTime());
+}
+
+// ---------- Sumas ----------
+
+export interface SourceTotals {
+  fees: number; // cuotas
+  products: number; // ventas de productos
+  total: number; // fees + products
+}
+
+export interface IncomeTotals extends SourceTotals {
+  byMethod: Record<PaymentMethod, SourceTotals>;
+}
+
+const METHODS: PaymentMethod[] = ["CASH", "CARD", "TRANSFER"];
+
+/**
+ * Suma unos ingresos por método de pago y por origen. Se suma con Decimal
+ * (exacto) y se pasa a número de euros solo al final, para el JSON.
+ */
+export function sumIncome(entries: IncomeEntry[]): IncomeTotals {
+  const zero = () => ({ fees: new Prisma.Decimal(0), products: new Prisma.Decimal(0) });
+  const sums = { CASH: zero(), CARD: zero(), TRANSFER: zero() };
+
+  for (const entry of entries) {
+    const bucket = sums[entry.method];
+    if (entry.source === "FEES") bucket.fees = bucket.fees.add(entry.amount);
+    else bucket.products = bucket.products.add(entry.amount);
+  }
+
+  const toTotals = (fees: Prisma.Decimal, products: Prisma.Decimal): SourceTotals => ({
+    fees: fees.toNumber(),
+    products: products.toNumber(),
+    total: fees.add(products).toNumber(),
+  });
+
+  const allFees = METHODS.reduce((sum, method) => sum.add(sums[method].fees), new Prisma.Decimal(0));
+  const allProducts = METHODS.reduce((sum, method) => sum.add(sums[method].products), new Prisma.Decimal(0));
+
+  return {
+    ...toTotals(allFees, allProducts),
+    byMethod: {
+      CASH: toTotals(sums.CASH.fees, sums.CASH.products),
+      CARD: toTotals(sums.CARD.fees, sums.CARD.products),
+      TRANSFER: toTotals(sums.TRANSFER.fees, sums.TRANSFER.products),
+    },
+  };
+}
+
+// Lo ingresado en un rango, con sus totales
+export async function getIncome(range: Range) {
+  const entries = await listIncome(range);
+  return { entries, totals: sumIncome(entries) };
+}
+
+// ---------- Por meses (gráfico de Pagos) ----------
+
+// Un ingreso cualquiera, con su importe y su fecha
 export interface Income {
   amount: Prisma.Decimal | number;
   date: Date;
@@ -48,6 +193,11 @@ export interface MonthlyIncome {
   month: string; // "2026-11"
   total: number; // euros, con 2 decimales como mucho
   count: number; // nº de cobros
+}
+
+export interface MonthlyIncomeBySource extends MonthlyIncome {
+  fees: number; // cuotas
+  products: number; // ventas de productos
 }
 
 /**
@@ -70,4 +220,18 @@ export function sumByMonth(incomes: Income[], months: string[]): MonthlyIncome[]
     const { cents, count } = totals.get(month)!;
     return { month, total: cents / 100, count };
   });
+}
+
+// Como sumByMonth, pero separando cuotas y productos. total = fees + products.
+export function sumByMonthAndSource(entries: IncomeEntry[], months: string[]): MonthlyIncomeBySource[] {
+  const fees = sumByMonth(entries.filter((entry) => entry.source === "FEES"), months);
+  const products = sumByMonth(entries.filter((entry) => entry.source === "PRODUCTS"), months);
+
+  return months.map((month, i) => ({
+    month,
+    total: Math.round((fees[i].total + products[i].total) * 100) / 100,
+    count: fees[i].count + products[i].count,
+    fees: fees[i].total,
+    products: products[i].total,
+  }));
 }

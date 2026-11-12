@@ -35,6 +35,14 @@ export function startOfDayInGym(day: Date): Date {
   return new Date(utcMidnight.getTime() - gymOffsetMs(utcMidnight));
 }
 
+const gymDay = new Intl.DateTimeFormat("en-CA", { timeZone: GYM_TIME_ZONE }); // en-CA da "2026-11-12"
+
+// Día de calendario en la hora del gimnasio, como texto: "2026-11-12".
+// A las 00:30 del día 13 en Madrid ya es "2026-11-13", aunque en UTC aún sea el 12.
+export function gymDayKey(date: Date = new Date()): string {
+  return gymDay.format(date);
+}
+
 export function startOfToday(): Date {
   const now = new Date();
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
