@@ -1,12 +1,12 @@
 // Datos iniciales.
 //   npm run db:seed        -> crea el administrador, los datos del gimnasio y planes de ejemplo
-//   npm run db:seed:demo   -> además, añade 40 clientes FALSOS para probar la app
+//   npm run db:seed:demo   -> además, añade 40 clientes FALSOS con pagos de los últimos 12 meses
 //
 // Se puede ejecutar varias veces sin duplicar nada.
 
 import bcrypt from "bcryptjs";
 import { prisma } from "../src/prisma";
-import { addDays, startOfToday } from "../src/utils/dates";
+import { addDays, addMonths, startOfMonth, startOfToday } from "../src/utils/dates";
 import { calculateMembershipDates } from "../src/utils/memberships";
 
 const firstNames = ["Lucía", "Marcos", "Carmen", "Javier", "Paula", "Sergio", "Marta", "Álvaro", "Elena", "Pablo", "Laura", "Adrián", "Irene", "Rubén", "Nuria", "Hugo", "Sara", "Iván", "Claudia", "Óscar"];
@@ -63,11 +63,21 @@ async function seedDemo() {
 
   for (let i = 1; i <= 40; i++) {
     const plan = pick(plans);
-    // Empieza hace entre 0 y 120 días: sale una mezcla de activos, por caducar y caducados
-    const start = addDays(today, -Math.floor(Math.random() * 120));
-    const { startDate, endDate } = calculateMembershipDates(plan, null, start);
-    const joinedAt = addDays(startDate, -Math.floor(Math.random() * 30));
-    const isPaid = Math.random() > 0.15;
+    const joinedAt = randomJoinDate(today);
+    // Uno de cada cinco deja el gimnasio a mitad: así también hay clientes caducados
+    const leaves = Math.random() < 0.2;
+
+    // Sus periodos, uno detrás de otro, desde que se apuntó hasta hoy
+    const periods: { startDate: Date; endDate: Date }[] = [];
+    let start = joinedAt;
+    while (start <= today) {
+      const { startDate, endDate } = calculateMembershipDates(plan, null, start);
+      // En verano y en diciembre algunos no vienen ese periodo (nunca el primero ni el actual)
+      const skips = periods.length > 0 && endDate < today && Math.random() < skipChance[startDate.getUTCMonth()];
+      if (!skips) periods.push({ startDate, endDate });
+      start = addDays(endDate, 1);
+      if (leaves && Math.random() < 0.4) break;
+    }
 
     const client = await prisma.client.create({
       data: {
@@ -77,26 +87,63 @@ async function seedDemo() {
         phone: `6000000${String(i).padStart(2, "0")}`,
         joinedAt,
         consentGivenAt: joinedAt,
-        memberships: { create: { planId: plan.id, startDate, endDate, autoRenew: plan.autoRenew } },
       },
-      include: { memberships: true },
     });
 
-    await prisma.payment.create({
-      data: {
-        clientId: client.id,
-        membershipId: client.memberships[0].id,
-        amount: plan.price,
-        method: pick(methods),
-        status: isPaid ? "PAID" : "PENDING",
-        concept: `Cuota ${plan.name}`,
-        createdAt: startDate,
-        paidAt: isPaid ? startDate : null,
-      },
-    });
+    for (const [index, { startDate, endDate }] of periods.entries()) {
+      const isLast = index === periods.length - 1;
+      // Solo el periodo actual puede estar sin pagar; los anteriores ya se cobraron
+      const isPaid = !isLast || Math.random() > 0.15;
+      // Se cobra el día que empieza, a una hora cualquiera entre las 9 y las 21
+      const paidAt = new Date(startDate.getTime() + (9 + Math.floor(Math.random() * 12)) * 3_600_000);
+
+      const membership = await prisma.membership.create({
+        data: {
+          clientId: client.id,
+          planId: plan.id,
+          startDate,
+          endDate,
+          // Quien se va quita la renovación de su último periodo
+          autoRenew: plan.autoRenew && !(isLast && leaves),
+        },
+      });
+
+      await prisma.payment.create({
+        data: {
+          clientId: client.id,
+          membershipId: membership.id,
+          amount: plan.price,
+          method: pick(methods),
+          status: isPaid ? "PAID" : "PENDING",
+          concept: `Cuota ${plan.name}`,
+          createdAt: startDate,
+          paidAt: isPaid ? paidAt : null,
+        },
+      });
+    }
   }
 
-  console.log("Añadidos 40 clientes de ejemplo.");
+  console.log("Añadidos 40 clientes de ejemplo con pagos de los últimos 12 meses.");
+}
+
+// Meses buenos y malos de un gimnasio (índice 0 = enero):
+// en enero y septiembre se apunta mucha gente; en verano y en diciembre se viene menos.
+const joinWeight = [4, 1, 1, 1, 1, 0.5, 0.3, 0.2, 4, 1.5, 1, 0.3];
+const skipChance = [0, 0, 0, 0, 0, 0.15, 0.4, 0.6, 0, 0, 0, 0.3];
+
+// Fecha de alta en los últimos 12 meses, con más altas en los meses fuertes
+function randomJoinDate(today: Date): Date {
+  const months = Array.from({ length: 12 }, (_, monthsAgo) => addMonths(startOfMonth(today), -monthsAgo));
+  const weights = months.map((month) => joinWeight[month.getUTCMonth()]);
+  let roll = Math.random() * weights.reduce((sum, weight) => sum + weight, 0);
+  let index = 0;
+  while (roll >= weights[index]) {
+    roll -= weights[index];
+    index++;
+  }
+  // Un día cualquiera de ese mes, sin pasar de hoy
+  const date = addDays(months[index], Math.floor(Math.random() * 28));
+  return date > today ? today : date;
 }
 
 async function main() {

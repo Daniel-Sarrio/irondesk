@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "../prisma";
 import { addDays } from "../utils/dates";
+import { lastMonthKeys, monthStartUtc, sumByMonth } from "../utils/income";
 import { amount, idParam, optionalText, paymentMethod } from "../utils/validation";
 
 const router = Router();
@@ -44,6 +45,31 @@ router.get("/", async (req, res) => {
   });
 
   res.json(payments);
+});
+
+const monthlyQuery = z.object({
+  months: z.coerce.number().int().min(1).max(24).default(12),
+});
+
+// GET /api/payments/monthly?months=12  (lo cobrado cada mes, para el gráfico)
+// Devuelve todos los meses del rango, también los de 0 €, del más antiguo al actual.
+router.get("/monthly", async (req, res) => {
+  const { months } = monthlyQuery.parse(req.query);
+  const keys = lastMonthKeys(months);
+
+  // En Madrid el mes empieza a las 00:00, que en UTC es aún el día anterior.
+  // Pedimos un día de margen y sumByMonth descarta lo que no sea del rango.
+  const since = addDays(monthStartUtc(keys[0]), -1);
+  const payments = await prisma.payment.findMany({
+    where: { status: "PAID", paidAt: { gte: since } },
+    select: { amount: true, paidAt: true },
+  });
+
+  // Un pago cobrado siempre tiene paidAt.
+  // Cuando existan las ventas de artículos, se añaden a esta lista con la misma forma.
+  const incomes = payments.map((payment) => ({ amount: payment.amount, date: payment.paidAt! }));
+
+  res.json(sumByMonth(incomes, keys));
 });
 
 // POST /api/payments  (cobro suelto, no ligado a un plan)
