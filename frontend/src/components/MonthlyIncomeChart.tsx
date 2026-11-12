@@ -26,7 +26,8 @@ interface Props {
   refreshKey: number;
 }
 
-// Gráfico de barras con lo cobrado cada mes y un resumen en texto al lado
+// Gráfico de barras apiladas (cuotas y productos) con lo ingresado cada mes
+// y un resumen en texto al lado. El resumen usa el total de cada mes.
 export function MonthlyIncomeChart({ refreshKey }: Props) {
   const [months, setMonths] = useState(12);
   const { data, error, reload } = useApi<MonthlyIncome[]>(`/payments/monthly?months=${months}`);
@@ -45,7 +46,6 @@ export function MonthlyIncomeChart({ refreshKey }: Props) {
           {ranges.map((range) => (
             <Button
               key={range}
-              size="sm"
               variant={months === range ? "primary" : "secondary"}
               aria-pressed={months === range}
               onClick={() => setMonths(range)}
@@ -75,6 +75,13 @@ export function MonthlyIncomeChart({ refreshKey }: Props) {
 
 type Tag = "mejor" | "peor" | "en curso";
 
+// Las dos partes de cada barra. Productos en el verde oscuro del suelo, para
+// que se distinga del verde de las cuotas también en escala de grises.
+const SERIES = {
+  fees: { label: "Cuotas", color: "var(--color-verde)" },
+  products: { label: "Productos", color: "var(--color-suelo-claro)" },
+};
+
 const Y_AXIS_WIDTH = 64; // px, sitio para "1800 €"
 
 // ---------- Gráfico + resumen + tabla ----------
@@ -98,7 +105,7 @@ function ChartAndSummary({ rows }: { rows: MonthlyIncome[] }) {
 
   const range = `de ${formatMonthLong(rows[0].month)} a ${formatMonthLong(current.month)}`;
   const ariaLabel = [
-    `Gráfico de barras con lo cobrado cada mes, ${range}.`,
+    `Gráfico de barras apiladas con lo ingresado cada mes por cuotas y por productos, ${range}.`,
     best && `Mejor mes: ${formatMonthLong(best.month)}, ${formatMoney(best.total)}.`,
     worst && `Peor mes: ${formatMonthLong(worst.month)}, ${formatMoney(worst.total)}.`,
     `${capitalize(formatMonthLong(current.month))} está en curso: ${formatMoney(current.total)} hasta hoy.`,
@@ -108,6 +115,16 @@ function ChartAndSummary({ rows }: { rows: MonthlyIncome[] }) {
 
   return (
     <>
+      {/* Leyenda en texto: el color nunca va solo */}
+      <ul className="mb-3 flex flex-wrap gap-x-5 gap-y-1 text-sm" aria-label="Leyenda">
+        {Object.values(SERIES).map((serie) => (
+          <li key={serie.label} className="flex items-center gap-2">
+            <span aria-hidden="true" className="size-3 rounded-sm" style={{ backgroundColor: serie.color }} />
+            {serie.label}
+          </li>
+        ))}
+        <li className="text-tinta-suave">El mes en curso, más claro</li>
+      </ul>
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_16rem]">
         <div role="figure" aria-label={ariaLabel} className="h-72 min-w-0">
           <ResponsiveContainer width="100%" height="100%" onResize={(width) => setChartWidth(width)}>
@@ -134,11 +151,24 @@ function ChartAndSummary({ rows }: { rows: MonthlyIncome[] }) {
                   active && payload?.[0] ? <IncomeTooltip row={payload[0].payload} current={current} /> : null
                 }
               />
-              <Bar dataKey="total" radius={[4, 4, 0, 0]} maxBarSize={40} isAnimationActive={false}>
+              {/* Barras apiladas: abajo las cuotas y encima los productos. El mes en curso, más claro */}
+              <Bar dataKey="fees" name="Cuotas" stackId="ingresos" maxBarSize={40} isAnimationActive={false}>
                 {rows.map((row) => (
-                  // El mes en curso, en un verde más claro
-                  <Cell key={row.month} fill="var(--color-verde)" fillOpacity={row === current ? 0.4 : 1} />
+                  <Cell key={row.month} fill={SERIES.fees.color} fillOpacity={row === current ? 0.4 : 1} />
                 ))}
+              </Bar>
+              <Bar
+                dataKey="products"
+                name="Productos"
+                stackId="ingresos"
+                radius={[4, 4, 0, 0]}
+                maxBarSize={40}
+                isAnimationActive={false}
+              >
+                {rows.map((row) => (
+                  <Cell key={row.month} fill={SERIES.products.color} fillOpacity={row === current ? 0.4 : 1} />
+                ))}
+                {/* La etiqueta va en la barra de arriba, así queda encima del total */}
                 <LabelList
                   dataKey="month"
                   content={(props) => renderTag(props, rows, tagOf, compact)}
@@ -165,12 +195,14 @@ function ChartAndSummary({ rows }: { rows: MonthlyIncome[] }) {
         </summary>
         <div className="mt-3 overflow-x-auto rounded-lg border border-linea">
           <table className="w-full">
-            <caption className="sr-only">Lo cobrado cada mes, {range}</caption>
+            <caption className="sr-only">Lo ingresado cada mes por cuotas y por productos, {range}</caption>
             <thead>
               <tr>
                 <th className={th}>Mes</th>
-                <th className={`${th} text-right`}>Cobrado</th>
-                <th className={`${th} text-right`}>Pagos</th>
+                <th className={`${th} text-right`}>Cuotas</th>
+                <th className={`${th} text-right`}>Productos</th>
+                <th className={`${th} text-right`}>Total</th>
+                <th className={`${th} text-right`}>Cobros y ventas</th>
                 <th className={th}>Nota</th>
               </tr>
             </thead>
@@ -178,6 +210,8 @@ function ChartAndSummary({ rows }: { rows: MonthlyIncome[] }) {
               {rows.map((row) => (
                 <tr key={row.month} className={tr}>
                   <td className={td}>{capitalize(formatMonthLong(row.month))}</td>
+                  <td className={`${td} text-right`}>{formatMoney(row.fees)}</td>
+                  <td className={`${td} text-right`}>{formatMoney(row.products)}</td>
                   <td className={`${td} text-right font-medium`}>{formatMoney(row.total)}</td>
                   <td className={`${td} text-right`}>{row.count}</td>
                   <td className={`${td} text-tinta-suave`}>{capitalize(tagOf(row) ?? "")}</td>
@@ -278,8 +312,15 @@ function IncomeTooltip({ row, current }: { row: MonthlyIncome; current: MonthlyI
         {capitalize(formatMonthLong(row.month))}
         {row.month === current.month && <span className="font-normal text-tinta-suave"> (en curso)</span>}
       </p>
-      <p>{formatMoney(row.total)}</p>
-      <p className="text-tinta-suave">{row.count === 1 ? "1 pago" : `${row.count} pagos`}</p>
+      <dl className="mt-1 grid grid-cols-[auto_auto] gap-x-4">
+        <dt>{SERIES.fees.label}</dt>
+        <dd className="text-right">{formatMoney(row.fees)}</dd>
+        <dt>{SERIES.products.label}</dt>
+        <dd className="text-right">{formatMoney(row.products)}</dd>
+        <dt className="font-medium">Total</dt>
+        <dd className="text-right font-medium">{formatMoney(row.total)}</dd>
+      </dl>
+      <p className="text-tinta-suave">{row.count === 1 ? "1 cobro o venta" : `${row.count} cobros y ventas`}</p>
     </div>
   );
 }

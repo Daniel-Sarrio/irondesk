@@ -19,9 +19,11 @@ import {
   th,
   tr,
 } from "@/components/ui";
+import { stockInfo } from "@/lib/products";
 import {
   IconAlert,
   IconBell,
+  IconBox,
   IconCheck,
   IconClock,
   IconPayments,
@@ -230,6 +232,56 @@ export default function HoyPage() {
                   <td className={`${td} text-right font-medium`}>{formatMoney(payment.amount)}</td>
                 </tr>
               ))}
+            </tbody>
+          </TableWrap>
+        )}
+      </section>
+
+      <section className="mt-10">
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <SectionTitle icon={<IconBox />}>Stock bajo</SectionTitle>
+            <p className="mb-3 text-tinta-suave">Artículos agotados o con las unidades del aviso o menos.</p>
+          </div>
+          {data.lowStock.length > 0 && (
+            <Link href="/productos" className={`${buttonClass("link")} mb-3`}>
+              Ver todos los productos
+            </Link>
+          )}
+        </div>
+
+        {data.lowStock.length === 0 ? (
+          <EmptyState title="Todo el stock está bien" icon={<IconCheck />}>
+            Cuando a un artículo le queden pocas unidades, aparecerá aquí.
+          </EmptyState>
+        ) : (
+          <TableWrap>
+            <thead>
+              <tr>
+                <th className={th}>Artículo</th>
+                <th className={`${th} text-right`}>Quedan</th>
+                <th className={`${th} text-right`}>Aviso con</th>
+                <th className={th}>Estado</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.lowStock.map((variant) => {
+                const info = stockInfo[variant.state];
+                return (
+                  <tr key={variant.id} className={tr}>
+                    <td className={td}>
+                      <Link href={`/productos/${variant.productId}`} className="font-medium hover:text-hierro hover:underline">
+                        {variant.displayName}
+                      </Link>
+                    </td>
+                    <td className={`${td} text-right font-medium`}>{variant.stock}</td>
+                    <td className={`${td} text-right`}>{variant.minStock}</td>
+                    <td className={td}>
+                      <Status tone={info.tone}>{info.label}</Status>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </TableWrap>
         )}
