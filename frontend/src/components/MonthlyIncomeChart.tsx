@@ -75,11 +75,19 @@ export function MonthlyIncomeChart({ refreshKey }: Props) {
 
 type Tag = "mejor" | "peor" | "en curso";
 
+const Y_AXIS_WIDTH = 64; // px, sitio para "1800 €"
+
 // ---------- Gráfico + resumen + tabla ----------
 
 function ChartAndSummary({ rows }: { rows: MonthlyIncome[] }) {
   // Los cálculos están en lib/income.ts (y tienen sus tests)
   const { current, counted, best, worst, average, last, previous } = summarizeIncome(rows);
+
+  // En pantallas estrechas cada mes tiene muy poco sitio: se muestra un mes de
+  // cada dos en el eje y las etiquetas de las barras van más pequeñas.
+  const [chartWidth, setChartWidth] = useState(0);
+  const compact = chartWidth > 0 && (chartWidth - Y_AXIS_WIDTH) / rows.length < 30;
+  const tickStep = compact ? 2 : 1;
 
   function tagOf(row: MonthlyIncome): Tag | null {
     if (row === current) return "en curso";
@@ -102,8 +110,8 @@ function ChartAndSummary({ rows }: { rows: MonthlyIncome[] }) {
     <>
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_16rem]">
         <div role="figure" aria-label={ariaLabel} className="h-72 min-w-0">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={rows} margin={{ top: 22, right: 4, bottom: 0, left: 0 }}>
+          <ResponsiveContainer width="100%" height="100%" onResize={(width) => setChartWidth(width)}>
+            <BarChart data={rows} margin={{ top: compact ? 30 : 22, right: 4, bottom: 0, left: 0 }}>
               <CartesianGrid vertical={false} stroke="var(--color-linea)" />
               <XAxis
                 dataKey="month"
@@ -111,10 +119,10 @@ function ChartAndSummary({ rows }: { rows: MonthlyIncome[] }) {
                 tickLine={false}
                 axisLine={{ stroke: "var(--color-linea)" }}
                 height={40}
-                tick={(props) => renderMonthTick(props, rows)}
+                tick={(props) => renderMonthTick(props, rows, tickStep)}
               />
               <YAxis
-                width={64}
+                width={Y_AXIS_WIDTH}
                 tickLine={false}
                 axisLine={false}
                 tickFormatter={formatMoneyRounded}
@@ -133,7 +141,7 @@ function ChartAndSummary({ rows }: { rows: MonthlyIncome[] }) {
                 ))}
                 <LabelList
                   dataKey="month"
-                  content={(props) => renderTag(props, rows.length, tagOf(rows[Number(props.index)]))}
+                  content={(props) => renderTag(props, rows, tagOf, compact)}
                 />
               </Bar>
             </BarChart>
@@ -282,9 +290,14 @@ function IncomeTooltip({ row, current }: { row: MonthlyIncome; current: MonthlyI
 function renderMonthTick(
   { x, y, payload }: { x: number | string; y: number | string; payload: { value: string; index: number } },
   rows: MonthlyIncome[],
+  step: number, // 1: todos los meses; 2: uno de cada dos
 ) {
+  // Se cuenta desde el final para que el mes actual siempre tenga su nombre
+  const index = payload.index;
+  if ((rows.length - 1 - index) % step !== 0) return <g />;
+
   const month = payload.value;
-  const previous = rows[payload.index - 1];
+  const previous = rows[index - step]; // el mes anterior que tiene nombre
   const showYear = !previous || monthYear(previous.month) !== monthYear(month);
 
   return (
@@ -303,26 +316,36 @@ function renderMonthTick(
 
 // Texto encima de la barra: "mejor", "peor" o "en curso".
 // El del último mes se alinea a la derecha para que no se salga del gráfico.
+// Recharts pasa en "value" el mes de la barra (el dataKey de la LabelList).
 function renderTag(
-  { x, y, width, index }: { x?: number | string; y?: number | string; width?: number | string; index?: number },
-  count: number,
-  tag: Tag | null,
+  { x, y, width, value }: { x?: number | string; y?: number | string; width?: number | string; value?: unknown },
+  rows: MonthlyIncome[],
+  tagOf: (row: MonthlyIncome) => Tag | null,
+  compact: boolean,
 ) {
-  if (!tag) return null;
-  const isLast = index === count - 1;
-  const left = Number(x);
-  const barWidth = Number(width);
+  const row = rows.find((item) => item.month === value);
+  const tag = row ? tagOf(row) : null;
+  if (!row || !tag) return null;
+  const isLast = row === rows[rows.length - 1];
+  const textX = isLast ? Number(x) + Number(width) : Number(x) + Number(width) / 2;
+  // En pantallas estrechas, "en curso" va en dos líneas para no montarse en la barra de al lado
+  const lines = compact ? tag.split(" ") : [tag];
 
   return (
     <text
-      x={isLast ? left + barWidth : left + barWidth / 2}
+      x={textX}
       y={Number(y) - 6}
       textAnchor={isLast ? "end" : "middle"}
       fill="var(--color-tinta)"
-      fontSize={11}
+      fontSize={compact ? 10 : 11}
       fontWeight={600}
     >
-      {tag}
+      {lines.map((line, i) => (
+        // Las líneas se colocan hacia arriba: la última queda pegada a la barra
+        <tspan key={line} x={textX} dy={i === 0 ? `${-(lines.length - 1) * 1.1}em` : "1.1em"}>
+          {line}
+        </tspan>
+      ))}
     </text>
   );
 }
