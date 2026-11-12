@@ -59,9 +59,11 @@ router.get("/", async (req, res) => {
   const [items, total, sums] = await Promise.all([
     prisma.payment.findMany({
       where,
+      // Por la fecha que se ve en la lista: primero los pendientes (paidAt vacío),
+      // del más reciente al más antiguo, y después los cobrados por fecha de cobro.
       // id como desempate: así el orden es siempre el mismo y ningún pago
-      // se repite ni se salta al cambiar de página
-      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      // se repite ni se salta al cambiar de página.
+      orderBy: [{ paidAt: { sort: "desc", nulls: "first" } }, { createdAt: "desc" }, { id: "desc" }],
       skip: (page - 1) * pageSize,
       take: pageSize,
       include: {

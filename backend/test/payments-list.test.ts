@@ -72,6 +72,14 @@ describe("paginación", () => {
     assert.equal(data.total, 3);
   });
 
+  test("primero los pendientes y después los cobrados, por fecha de cobro", async () => {
+    const { items } = (await get(`/payments?clientId=${clientId}`)).data;
+    assert.deepEqual(
+      items.map((payment: { amount: string }) => Number(payment.amount)),
+      [10.5, 30, 20], // pendiente, cobrado el 1 de noviembre, cobrado el 15 de octubre
+    );
+  });
+
   test("rechaza páginas y tamaños no válidos", async () => {
     assert.equal((await get("/payments?page=0")).status, 400);
     assert.equal((await get("/payments?pageSize=101")).status, 400);
