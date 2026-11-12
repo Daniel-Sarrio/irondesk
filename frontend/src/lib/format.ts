@@ -26,6 +26,55 @@ export function formatTimestamp(iso: string | null | undefined): string {
   return iso ? timestamp.format(new Date(iso)) : "—";
 }
 
+// Fecha y hora de un momento concreto: "12/11/2026, 18:05"
+const dateTime = new Intl.DateTimeFormat("es-ES", {
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
+export function formatDateTime(iso: string | null | undefined): string {
+  return iso ? dateTime.format(new Date(iso)) : "—";
+}
+
+// Solo la hora: "18:05"
+const timeOnly = new Intl.DateTimeFormat("es-ES", { hour: "2-digit", minute: "2-digit" });
+
+export function formatTime(iso: string): string {
+  return timeOnly.format(new Date(iso));
+}
+
+// ---------- Días de caja ("2026-11-12") ----------
+// El día lo marca la hora del gimnasio (Madrid), igual que en el backend.
+
+const gymDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid" }); // en-CA da "2026-11-12"
+
+export function gymToday(): string {
+  return gymDay.format(new Date());
+}
+
+// shiftDay("2026-11-30", 1) -> "2026-12-01"
+export function shiftDay(day: string, days: number): string {
+  const date = new Date(`${day}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+// "2026-11-12" -> "Jueves, 12 de noviembre de 2026"
+const dayLong = new Intl.DateTimeFormat("es-ES", {
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+export function formatDayLong(day: string): string {
+  return capitalize(dayLong.format(new Date(`${day}T00:00:00Z`)));
+}
+
 export function formatMoney(value: string | number): string {
   return money.format(Number(value));
 }

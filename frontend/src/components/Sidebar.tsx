@@ -4,13 +4,26 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import type { Admin } from "@/lib/types";
-import { IconDumbbell, IconLogout, IconPayments, IconPlans, IconToday, IconUsers } from "./icons";
+import {
+  IconBag,
+  IconBox,
+  IconCash,
+  IconDumbbell,
+  IconLogout,
+  IconPayments,
+  IconPlans,
+  IconToday,
+  IconUsers,
+} from "./icons";
 
 const links = [
   { href: "/", label: "Hoy", icon: <IconToday /> },
   { href: "/clientes", label: "Clientes", icon: <IconUsers /> },
   { href: "/planes", label: "Planes", icon: <IconPlans /> },
   { href: "/pagos", label: "Pagos", icon: <IconPayments /> },
+  { href: "/productos", label: "Productos", icon: <IconBox /> },
+  { href: "/ventas", label: "Ventas", icon: <IconBag /> },
+  { href: "/caja", label: "Caja", icon: <IconCash /> },
 ];
 
 // "Ana María López" -> "AM"

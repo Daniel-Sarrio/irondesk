@@ -62,8 +62,104 @@ export interface PaymentPage {
 // del rango, también los de 0 €, del más antiguo al actual (que va el último).
 export interface MonthlyIncome {
   month: string; // "2026-11"
-  total: number; // euros, ya como número: 1234.5
-  count: number; // nº de pagos cobrados
+  total: number; // euros, ya como número: 1234.5 (cuotas + productos)
+  count: number; // nº de cobros y ventas
+  fees: number; // cuotas
+  products: number; // ventas de productos
+}
+
+// ---------- Productos y ventas ----------
+
+export type StockState = "OUT" | "LOW" | "OK"; // agotado | poco stock | en stock
+
+export interface ProductVariant {
+  id: number;
+  productId: number;
+  name: string | null; // null si el producto no tiene versiones
+  price: string;
+  stock: number;
+  minStock: number;
+  image: string | null; // si no tiene, se usa la del producto
+  active: boolean;
+  displayName: string; // "Creatina 1 kg", o "Shaker"
+  state: StockState;
+  salesCount: number;
+}
+
+export interface Product {
+  id: number;
+  name: string;
+  description: string | null;
+  category: string | null;
+  image: string | null; // nombre del archivo
+  active: boolean;
+  createdAt: string;
+  variants: ProductVariant[];
+  // Calculado con las versiones activas
+  totalStock: number;
+  state: StockState;
+  minPrice: number | null;
+  maxPrice: number | null;
+  hasSales: boolean; // con ventas no se puede borrar, solo desactivar
+}
+
+export type StockReason = "SALE" | "RESTOCK" | "ADJUSTMENT" | "VOID";
+
+export interface StockMovement {
+  id: number;
+  variantId: number;
+  change: number; // con signo
+  reason: StockReason;
+  note: string | null;
+  saleId: number | null;
+  createdAt: string;
+  sale: { id: number; status: SaleStatus } | null;
+}
+
+export type SaleStatus = "ACTIVE" | "VOIDED";
+
+export interface SaleItem {
+  id: number;
+  variantId: number;
+  productName: string; // copia del momento de la venta
+  variantName: string | null;
+  quantity: number;
+  unitPrice: string;
+}
+
+export interface Sale {
+  id: number;
+  clientId: number | null;
+  total: string;
+  method: PaymentMethod;
+  status: SaleStatus;
+  voidedAt: string | null;
+  createdAt: string;
+  items: SaleItem[];
+  client: { id: number; firstName: string; lastName: string; memberNumber: number; anonymizedAt: string | null } | null;
+  admin: { id: number; name: string } | null;
+}
+
+// ---------- Caja ----------
+
+export interface SourceTotals {
+  fees: number; // cuotas
+  products: number; // ventas de productos
+  total: number;
+}
+
+export interface CashDay {
+  date: string; // "2026-11-12"
+  totals: SourceTotals & { byMethod: Record<PaymentMethod, SourceTotals> };
+  movements: {
+    type: "FEE" | "SALE";
+    id: number;
+    date: string;
+    description: string;
+    client: { id: number; firstName: string; lastName: string; anonymizedAt: string | null } | null;
+    method: PaymentMethod;
+    amount: number;
+  }[];
 }
 
 export interface Client {
@@ -112,5 +208,14 @@ export interface DashboardData {
     phone: string | null;
     count: number;
     amount: number;
+  }[];
+  // Versiones a la venta con poco stock o agotadas (como mucho 8)
+  lowStock: {
+    id: number;
+    productId: number;
+    displayName: string;
+    stock: number;
+    minStock: number;
+    state: StockState;
   }[];
 }

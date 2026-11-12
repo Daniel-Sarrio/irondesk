@@ -63,6 +63,28 @@ export const IconPayments = (props: IconProps) => (
   </Icon>
 );
 
+export const IconBox = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M3.5 7.5L12 3l8.5 4.5v9L12 21l-8.5-4.5z" />
+    <path d="M3.5 7.5L12 12l8.5-4.5M12 12v9" />
+  </Icon>
+);
+
+export const IconBag = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M5 8h14l-1 12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1z" />
+    <path d="M9 10V6a3 3 0 0 1 6 0v4" />
+  </Icon>
+);
+
+export const IconCash = (props: IconProps) => (
+  <Icon {...props}>
+    <rect x="2.5" y="6" width="19" height="12" rx="2" />
+    <circle cx="12" cy="12" r="2.5" />
+    <path d="M6 9.5v5M18 9.5v5" />
+  </Icon>
+);
+
 export const IconIdCard = (props: IconProps) => (
   <Icon {...props}>
     <rect x="3" y="5" width="18" height="14" rx="2" />
@@ -110,6 +132,31 @@ export const IconUserPlus = (props: IconProps) => (
 export const IconPlus = (props: IconProps) => (
   <Icon {...props}>
     <path d="M12 5v14M5 12h14" />
+  </Icon>
+);
+
+export const IconMinus = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M5 12h14" />
+  </Icon>
+);
+
+export const IconChevronLeft = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M15 5l-7 7 7 7" />
+  </Icon>
+);
+
+export const IconChevronRight = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M9 5l7 7-7 7" />
+  </Icon>
+);
+
+export const IconStack = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M12 3l9 4.5-9 4.5-9-4.5z" />
+    <path d="M3 12l9 4.5 9-4.5M3 16.5L12 21l9-4.5" />
   </Icon>
 );
 

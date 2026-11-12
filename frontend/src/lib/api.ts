@@ -19,12 +19,14 @@ export class ApiError extends Error {
 }
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  // Un archivo va como FormData: el navegador pone él mismo el Content-Type
+  const isForm = body instanceof FormData;
   let res: Response;
   try {
     res = await fetch(`/api${path}`, {
       method,
-      headers: body === undefined ? undefined : { "Content-Type": "application/json" },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers: body === undefined || isForm ? undefined : { "Content-Type": "application/json" },
+      body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
     });
   } catch {
     throw new ApiError("No se puede conectar con el servidor. Comprueba que el backend está en marcha.", 0);
@@ -53,4 +55,10 @@ export const api = {
   put: <T>(path: string, body?: unknown) => request<T>("PUT", path, body),
   patch: <T>(path: string, body?: unknown) => request<T>("PATCH", path, body),
   delete: (path: string) => request<void>("DELETE", path),
+  // Sube una imagen en el campo "image" (multipart/form-data)
+  uploadImage: (path: string, file: File) => {
+    const form = new FormData();
+    form.append("image", file);
+    return request<{ image: string }>("POST", path, form);
+  },
 };

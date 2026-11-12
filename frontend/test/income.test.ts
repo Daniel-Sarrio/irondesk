@@ -11,6 +11,8 @@ function rows(...totals: number[]): MonthlyIncome[] {
     month: `2026-${String(index + 1).padStart(2, "0")}`,
     total,
     count: total > 0 ? 1 : 0,
+    fees: total, // el resumen solo mira el total
+    products: 0,
   }));
 }
 
@@ -68,7 +70,7 @@ describe("resumen de lo cobrado por mes", () => {
 });
 
 describe("variación respecto al mes anterior", () => {
-  const month = (total: number): MonthlyIncome => ({ month: "2026-01", total, count: 1 });
+  const month = (total: number): MonthlyIncome => ({ month: "2026-01", total, count: 1, fees: total, products: 0 });
 
   test("subida y bajada en tanto por uno", () => {
     assert.equal(incomeChange(month(150), month(100)), 0.5);

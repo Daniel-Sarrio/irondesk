@@ -10,7 +10,7 @@ import type {
 } from "react";
 import { pageInfo } from "@/lib/pagination";
 import type { Tone } from "@/lib/types";
-import { IconAlert, IconClose } from "./icons";
+import { IconAlert, IconCheck, IconClose } from "./icons";
 
 // ---------- Botones ----------
 
@@ -201,6 +201,30 @@ export function ErrorNote({ message }: { message: string }) {
   );
 }
 
+// Aviso de que algo ha salido bien ("Venta registrada: ..."). Los lectores de
+// pantalla lo leen al aparecer (role="status").
+export function SuccessNote({ message, onClose }: { message: string; onClose?: () => void }) {
+  return (
+    <div
+      role="status"
+      className="flex animate-fade items-start gap-2 rounded-md border border-verde/40 bg-verde-suave px-3 py-2 text-verde-tinta"
+    >
+      <IconCheck className="mt-0.5 size-5" />
+      <p className="flex-1 font-medium">{message}</p>
+      {onClose && (
+        <button
+          type="button"
+          aria-label="Cerrar aviso"
+          onClick={onClose}
+          className="-my-1 grid size-8 flex-none place-items-center rounded-md hover:bg-verde/15"
+        >
+          <IconClose className="size-4" />
+        </button>
+      )}
+    </div>
+  );
+}
+
 export function EmptyState({
   title,
   icon,
@@ -286,10 +310,12 @@ export function Modal({
   title,
   onClose,
   children,
+  wide = false,
 }: {
   title: string;
   onClose: () => void;
   children: ReactNode;
+  wide?: boolean; // más ancha, para la venta
 }) {
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -308,14 +334,14 @@ export function Modal({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="relative w-full max-w-xl animate-pop rounded-xl bg-papel p-6 text-left shadow-2xl"
+        className={`relative w-full ${wide ? "max-w-2xl" : "max-w-xl"} animate-pop rounded-xl bg-papel p-5 text-left shadow-2xl sm:p-6`}
         onMouseDown={(event) => event.stopPropagation()}
       >
         <button
           type="button"
           aria-label="Cerrar"
           onClick={onClose}
-          className="absolute right-4 top-4 grid size-8 place-items-center rounded-md text-tinta-suave transition-colors hover:bg-tiza hover:text-tinta"
+          className="absolute right-3 top-3 grid size-10 place-items-center rounded-md text-tinta-suave transition-colors hover:bg-tiza hover:text-tinta"
         >
           <IconClose />
         </button>
