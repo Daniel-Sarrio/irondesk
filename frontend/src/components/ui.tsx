@@ -8,6 +8,7 @@ import type {
   SelectHTMLAttributes,
   TextareaHTMLAttributes,
 } from "react";
+import { pageInfo } from "@/lib/pagination";
 import type { Tone } from "@/lib/types";
 import { IconAlert, IconClose } from "./icons";
 
@@ -238,6 +239,44 @@ export function TableWrap({ children }: { children: ReactNode }) {
     <div className={`${card} animate-rise overflow-x-auto`}>
       <table className="w-full">{children}</table>
     </div>
+  );
+}
+
+// ---------- Paginación ----------
+
+// "Del 26 al 50 de 312" y los botones Anterior / Siguiente.
+// No se muestra si todo cabe en una página.
+export function Pagination({
+  page,
+  pageSize,
+  total,
+  onChange,
+}: {
+  page: number;
+  pageSize: number;
+  total: number;
+  onChange: (page: number) => void;
+}) {
+  const { pages, first, last } = pageInfo(page, pageSize, total);
+  if (pages <= 1) return null;
+
+  return (
+    <nav aria-label="Paginación" className="mt-4 flex flex-wrap items-center justify-between gap-3">
+      <p className="text-sm text-tinta-suave">
+        Del {first} al {last} de {total}
+      </p>
+      <div className="flex items-center gap-2">
+        <Button size="sm" variant="secondary" disabled={page <= 1} onClick={() => onChange(page - 1)}>
+          Anterior
+        </Button>
+        <span className="whitespace-nowrap px-1 text-sm" aria-current="page">
+          Página {page} de {pages}
+        </span>
+        <Button size="sm" variant="secondary" disabled={page >= pages} onClick={() => onChange(page + 1)}>
+          Siguiente
+        </Button>
+      </div>
+    </nav>
   );
 }
 

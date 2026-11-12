@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { api, ApiError } from "@/lib/api";
-import { useApi } from "@/lib/hooks";
+import { useApi, useDebounce } from "@/lib/hooks";
 import { formatMoney, formatTimestamp, methodLabel } from "@/lib/format";
+import { pageInfo } from "@/lib/pagination";
 import type { Client, PaymentMethod, PaymentPage } from "@/lib/types";
 import { MonthlyIncomeChart } from "@/components/MonthlyIncomeChart";
 import { PaymentActions } from "@/components/PaymentActions";
@@ -19,6 +20,7 @@ import {
   Loading,
   Modal,
   PageHeader,
+  Pagination,
   Select,
   Status,
   TableWrap,
@@ -34,19 +36,52 @@ const filters = [
   { value: "PENDING", label: "Pendientes" },
 ];
 
-const LIMIT = 100; // el máximo de pagos por página que acepta el backend
+const PAGE_SIZE = 25;
 
 export default function PagosPage() {
   const [status, setStatus] = useState("");
+  const [search, setSearch] = useState("");
+  const [from, setFrom] = useState(""); // "2026-11-01", o vacío si no hay filtro
+  const [to, setTo] = useState("");
+  const [page, setPage] = useState(1);
   const [creating, setCreating] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   // Sube cada vez que cambian los pagos, para que el gráfico se recargue
   const [chartKey, setChartKey] = useState(0);
 
-  const { data, error, reload: reloadList } = useApi<PaymentPage>(
-    `/payments?pageSize=${LIMIT}${status ? `&status=${status}` : ""}`,
-  );
+  // Se busca cuando el usuario deja de escribir, no con cada letra
+  const debouncedSearch = useDebounce(search.trim());
+  const hasFilters = Boolean(status || search.trim() || from || to);
+
+  const query = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE) });
+  if (status) query.set("status", status);
+  if (debouncedSearch) query.set("q", debouncedSearch);
+  if (from) query.set("from", from);
+  if (to) query.set("to", to);
+
+  const { data, error, reload: reloadList } = useApi<PaymentPage>(`/payments?${query}`);
   const payments = data?.items;
+
+  // Si se borra el último pago de la última página, esa página ya no existe:
+  // se pasa a la anterior. (Se corrige aquí, al pintar, como recomienda React
+  // para ajustar un estado a partir de los datos.)
+  const { pages } = pageInfo(page, PAGE_SIZE, data?.total ?? 0);
+  if (data && page > pages) setPage(pages);
+
+  // Cualquier cambio de filtro vuelve a la primera página
+  function changeFilter(update: () => void) {
+    update();
+    setPage(1);
+  }
+
+  function clearFilters() {
+    changeFilter(() => {
+      setStatus("");
+      setSearch("");
+      setFrom("");
+      setTo("");
+    });
+  }
 
   function reload() {
     reloadList();
@@ -68,19 +103,57 @@ export default function PagosPage() {
 
       <MonthlyIncomeChart refreshKey={chartKey} />
 
-      <div role="group" aria-label="Filtrar por estado" className="mb-4 flex flex-wrap gap-2">
-        {filters.map((filter) => (
-          <Button
-            key={filter.value}
-            size="sm"
-            variant={status === filter.value ? "primary" : "secondary"}
-            aria-pressed={status === filter.value}
-            onClick={() => setStatus(filter.value)}
-          >
-            {filter.label}
-          </Button>
-        ))}
-      </div>
+      <section aria-label="Filtros" className="mb-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div role="group" aria-label="Filtrar por estado" className="flex flex-wrap gap-2">
+            {filters.map((filter) => (
+              <Button
+                key={filter.value}
+                size="sm"
+                variant={status === filter.value ? "primary" : "secondary"}
+                aria-pressed={status === filter.value}
+                onClick={() => changeFilter(() => setStatus(filter.value))}
+              >
+                {filter.label}
+              </Button>
+            ))}
+          </div>
+          {hasFilters && (
+            <Button size="sm" variant="link" onClick={clearFilters}>
+              Quitar filtros
+            </Button>
+          )}
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_11rem_11rem]">
+          <div className="sm:col-span-2 lg:col-span-1">
+            <Field label="Buscar cliente">
+              <Input
+                type="search"
+                placeholder="Nombre, teléfono, DNI o nº de socio"
+                value={search}
+                onChange={(e) => changeFilter(() => setSearch(e.target.value))}
+              />
+            </Field>
+          </div>
+          <Field label="Desde">
+            <Input
+              type="date"
+              value={from}
+              max={to || undefined}
+              onChange={(e) => changeFilter(() => setFrom(e.target.value))}
+            />
+          </Field>
+          <Field label="Hasta">
+            <Input
+              type="date"
+              value={to}
+              min={from || undefined}
+              onChange={(e) => changeFilter(() => setTo(e.target.value))}
+            />
+          </Field>
+        </div>
+      </section>
 
       {actionError && (
         <div className="mb-4">
@@ -90,21 +163,31 @@ export default function PagosPage() {
 
       {error ? (
         <ErrorNote message={error} />
-      ) : !payments ? (
+      ) : !data || !payments ? (
         <Loading />
       ) : payments.length === 0 ? (
         <EmptyState
-          title={status ? "No hay pagos con este estado" : "Aún no hay pagos"}
+          title={hasFilters ? "No hay pagos con estos filtros" : "Aún no hay pagos"}
           icon={<IconPayments />}
-          action={!status && <Button onClick={() => setCreating(true)}>Registrar el primero</Button>}
+          action={
+            hasFilters ? (
+              <Button variant="secondary" onClick={clearFilters}>
+                Quitar filtros
+              </Button>
+            ) : (
+              <Button onClick={() => setCreating(true)}>Registrar el primero</Button>
+            )
+          }
         >
-          {status ? "Prueba con otro filtro." : "Los cobros de planes aparecen aquí al asignarlos a un cliente."}
+          {hasFilters
+            ? "Prueba con otros filtros o con un rango de fechas más amplio."
+            : "Los cobros de planes aparecen aquí al asignarlos a un cliente."}
         </EmptyState>
       ) : (
         <>
-          <p className="mb-3 text-tinta-suave">
-            En esta lista: {formatMoney(data.totals.paid)} cobrados y {formatMoney(data.totals.pending)} pendientes.
-            {data.total > payments.length && ` Se muestran los ${payments.length} más recientes de ${data.total}.`}
+          <p className="mb-3 text-tinta-suave" aria-live="polite">
+            {data.total === 1 ? "1 pago" : `${data.total} pagos`}: {formatMoney(data.totals.paid)} cobrados y{" "}
+            {formatMoney(data.totals.pending)} pendientes.
           </p>
           <TableWrap>
             <thead>
@@ -161,6 +244,7 @@ export default function PagosPage() {
               ))}
             </tbody>
           </TableWrap>
+          <Pagination page={page} pageSize={PAGE_SIZE} total={data.total} onChange={setPage} />
         </>
       )}
 
