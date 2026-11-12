@@ -109,7 +109,12 @@ export function SaleModal({
             </ul>
           )}
 
-          <ArticleSearch options={options} exclude={lines.map((line) => line.variantId)} onPick={add} />
+          <ArticleSearch
+            label={lines.length === 0 ? "Añadir artículo" : "Añadir otro artículo"}
+            options={options}
+            exclude={lines.map((line) => line.variantId)}
+            onPick={add}
+          />
 
           <fieldset>
             <legend className="mb-1 text-sm font-medium">Forma de pago</legend>
@@ -179,47 +184,60 @@ function SaleLine({
   return (
     <li className="flex flex-wrap items-center gap-3 p-3">
       <ProductImage src={variantImage(variant, product)} alt={variant.displayName} lazy={false} className="w-14 flex-none rounded-md" />
-      <div className="min-w-0 flex-1">
+      <div className="min-w-40 flex-1">
         <p className="font-medium">{variant.displayName}</p>
         <p className={`text-sm ${tooMany ? "font-medium text-rojo-tinta" : "text-tinta-suave"}`}>
           {formatMoney(variant.price)} · {variant.stock === 0 ? "Agotado" : `Quedan ${formatUnits(variant.stock)}`}
         </p>
       </div>
-      <div className="flex items-center gap-1" role="group" aria-label={`Cantidad de ${variant.displayName}`}>
-        <Button variant="secondary" className="w-10 px-0" aria-label="Quitar una" disabled={quantity <= 1} onClick={() => onQuantity(quantity - 1)}>
-          <IconMinus />
-        </Button>
-        <Input
-          type="number"
-          inputMode="numeric"
-          aria-label="Cantidad"
-          min={1}
-          max={variant.stock}
-          step={1}
-          value={quantity}
-          onChange={(e) => onQuantity(Math.max(1, Math.floor(Number(e.target.value) || 1)))}
-          className="h-10 w-16 text-center"
-        />
-        <Button
-          variant="secondary"
-          className="w-10 px-0"
-          aria-label="Añadir una"
-          disabled={quantity >= variant.stock}
-          onClick={() => onQuantity(quantity + 1)}
-        >
-          <IconPlus />
+      {/* En el móvil esta parte baja a una segunda fila, alineada a la derecha */}
+      <div className="ml-auto flex items-center gap-3">
+        <div className="flex items-center gap-1" role="group" aria-label={`Cantidad de ${variant.displayName}`}>
+          <Button variant="secondary" className="w-10 px-0" aria-label="Quitar una" disabled={quantity <= 1} onClick={() => onQuantity(quantity - 1)}>
+            <IconMinus />
+          </Button>
+          <Input
+            type="number"
+            inputMode="numeric"
+            aria-label="Cantidad"
+            min={1}
+            max={variant.stock}
+            step={1}
+            value={quantity}
+            onChange={(e) => onQuantity(Math.max(1, Math.floor(Number(e.target.value) || 1)))}
+            className="h-10 w-16 text-center"
+          />
+          <Button
+            variant="secondary"
+            className="w-10 px-0"
+            aria-label="Añadir una"
+            disabled={quantity >= variant.stock}
+            onClick={() => onQuantity(quantity + 1)}
+          >
+            <IconPlus />
+          </Button>
+        </div>
+        <p className="w-20 text-right font-medium">{formatMoney(linesTotal([{ price: variant.price, quantity }]))}</p>
+        <Button variant="secondary" className="w-10 px-0" aria-label={`Quitar ${variant.displayName}`} onClick={onRemove}>
+          <IconTrash />
         </Button>
       </div>
-      <p className="w-20 text-right font-medium">{formatMoney(linesTotal([{ price: variant.price, quantity }]))}</p>
-      <Button variant="secondary" className="w-10 px-0" aria-label={`Quitar ${variant.displayName}`} onClick={onRemove}>
-        <IconTrash />
-      </Button>
     </li>
   );
 }
 
 // Buscador para añadir otro artículo (solo los que tienen stock)
-function ArticleSearch({ options, exclude, onPick }: { options: Option[]; exclude: number[]; onPick: (id: number) => void }) {
+function ArticleSearch({
+  label,
+  options,
+  exclude,
+  onPick,
+}: {
+  label: string;
+  options: Option[];
+  exclude: number[];
+  onPick: (id: number) => void;
+}) {
   const [text, setText] = useState("");
   const searching = text.trim() !== "";
   const matches = searching
@@ -231,7 +249,7 @@ function ArticleSearch({ options, exclude, onPick }: { options: Option[]; exclud
 
   return (
     <div>
-      <Field label="Añadir otro artículo">
+      <Field label={label}>
         <Input type="search" placeholder="Busca por nombre o categoría" value={text} onChange={(e) => setText(e.target.value)} />
       </Field>
       {searching &&

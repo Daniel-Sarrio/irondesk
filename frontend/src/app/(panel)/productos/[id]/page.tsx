@@ -247,7 +247,10 @@ function Data({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-// Tabla en pantallas anchas y tarjetas en el móvil (en recepción se usa también con tablet o móvil)
+// Tabla en pantallas muy anchas y tarjetas en tablet y móvil (en recepción se usa también con tablet o móvil)
+// Celdas algo más estrechas que las normales para que quepan los tres botones
+const cell = td.replace("px-4", "px-3");
+const head = th.replace("px-4", "px-3");
 function VariantTable({
   product,
   onSell,
@@ -267,9 +270,9 @@ function VariantTable({
     return <Status tone={info.tone}>{info.label}</Status>;
   }
 
-  function actions(variant: ProductVariant) {
+  function actions(variant: ProductVariant, wrap = true) {
     return (
-      <div className="flex flex-wrap justify-end gap-2">
+      <div className={`flex justify-end gap-2 ${wrap ? "flex-wrap" : ""}`}>
         <Button
           icon={<IconBag />}
           disabled={!canSell(variant)}
@@ -292,16 +295,16 @@ function VariantTable({
 
   return (
     <>
-      <div className="hidden lg:block">
+      <div className="hidden xl:block">
         <TableWrap>
           <thead>
             <tr>
-              <th className={th}>Versión</th>
-              <th className={`${th} text-right`}>Precio</th>
-              <th className={`${th} text-right`}>Stock</th>
-              <th className={`${th} text-right`}>Aviso con</th>
-              <th className={th}>Estado</th>
-              <th className={th}>
+              <th className={head}>Versión</th>
+              <th className={`${head} text-right`}>Precio</th>
+              <th className={`${head} text-right`}>Stock</th>
+              <th className={`${head} text-right`}>Aviso con</th>
+              <th className={head}>Estado</th>
+              <th className={head}>
                 <span className="sr-only">Acciones</span>
               </th>
             </tr>
@@ -309,24 +312,24 @@ function VariantTable({
           <tbody>
             {product.variants.map((variant) => (
               <tr key={variant.id} className={`${tr} ${variant.active ? "" : "text-tinta-suave"}`}>
-                <td className={td}>
+                <td className={cell}>
                   <div className="flex items-center gap-3">
                     <ProductImage src={variantImage(variant, product)} alt={variant.displayName} className="w-10 flex-none rounded" />
-                    <span className="font-medium">{name(variant)}</span>
+                    <span className="whitespace-nowrap font-medium">{name(variant)}</span>
                   </div>
                 </td>
-                <td className={`${td} text-right font-medium`}>{formatMoney(variant.price)}</td>
-                <td className={`${td} text-right`}>{variant.stock}</td>
-                <td className={`${td} text-right`}>{variant.minStock}</td>
-                <td className={td}>{state(variant)}</td>
-                <td className={td}>{actions(variant)}</td>
+                <td className={`${cell} text-right font-medium`}>{formatMoney(variant.price)}</td>
+                <td className={`${cell} text-right`}>{variant.stock}</td>
+                <td className={`${cell} text-right`}>{variant.minStock}</td>
+                <td className={cell}>{state(variant)}</td>
+                <td className={cell}>{actions(variant, false)}</td>
               </tr>
             ))}
           </tbody>
         </TableWrap>
       </div>
 
-      <ul className="space-y-3 lg:hidden">
+      <ul className="grid gap-3 md:grid-cols-2 xl:hidden">
         {product.variants.map((variant) => (
           <li key={variant.id} className={`${card} p-4`}>
             <div className="flex items-start gap-3">

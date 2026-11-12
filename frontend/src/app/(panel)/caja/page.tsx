@@ -7,6 +7,7 @@ import { formatDayLong, formatMoney, formatTime, gymToday, methodLabel, shiftDay
 import type { CashDay, PaymentMethod } from "@/lib/types";
 import {
   Button,
+  card,
   EmptyState,
   ErrorNote,
   Field,
@@ -62,42 +63,71 @@ export default function CajaPage() {
         <Loading />
       ) : (
         <>
-          <TableWrap>
-            <caption className="sr-only">Total del día por forma de pago, separando cuotas y productos</caption>
-            <thead>
-              <tr>
-                <th className={th}>Forma de pago</th>
-                <th className={`${th} text-right`}>Cuotas</th>
-                <th className={`${th} text-right`}>Productos</th>
-                <th className={`${th} text-right`}>Total</th>
-              </tr>
-            </thead>
-            <tbody>
-              {METHODS.map((method) => {
-                const row = data.totals.byMethod[method];
-                return (
-                  <tr key={method} className={tr}>
-                    <th scope="row" className={`${td} text-left font-medium`}>
-                      {methodLabel[method]}
-                    </th>
-                    <td className={`${td} text-right`}>{formatMoney(row.fees)}</td>
-                    <td className={`${td} text-right`}>{formatMoney(row.products)}</td>
-                    <td className={`${td} text-right font-medium`}>{formatMoney(row.total)}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-            <tfoot>
-              <tr className="border-t-2 border-tinta/20 bg-tiza/60">
-                <th scope="row" className={`${td} text-left font-semibold`}>
-                  Total del día
-                </th>
-                <td className={`${td} text-right font-medium`}>{formatMoney(data.totals.fees)}</td>
-                <td className={`${td} text-right font-medium`}>{formatMoney(data.totals.products)}</td>
-                <td className={`${td} text-right font-display text-xl font-semibold`}>{formatMoney(data.totals.total)}</td>
-              </tr>
-            </tfoot>
-          </TableWrap>
+          {/* En el móvil no caben las cuatro columnas: cada forma de pago va en su fila con el desglose debajo */}
+          <ul className={`${card} divide-y divide-linea sm:hidden`} aria-label="Total del día por forma de pago">
+            {METHODS.map((method) => {
+              const row = data.totals.byMethod[method];
+              return (
+                <li key={method} className="px-4 py-3">
+                  <p className="flex justify-between gap-3 font-medium">
+                    <span>{methodLabel[method]}</span>
+                    <span>{formatMoney(row.total)}</span>
+                  </p>
+                  <p className="text-sm text-tinta-suave">
+                    Cuotas {formatMoney(row.fees)} · Productos {formatMoney(row.products)}
+                  </p>
+                </li>
+              );
+            })}
+            <li className="bg-tiza/60 px-4 py-3">
+              <p className="flex items-baseline justify-between gap-3 font-semibold">
+                <span>Total del día</span>
+                <span className="font-display text-2xl">{formatMoney(data.totals.total)}</span>
+              </p>
+              <p className="text-sm text-tinta-suave">
+                Cuotas {formatMoney(data.totals.fees)} · Productos {formatMoney(data.totals.products)}
+              </p>
+            </li>
+          </ul>
+
+          <div className="hidden sm:block">
+            <TableWrap>
+              <caption className="sr-only">Total del día por forma de pago, separando cuotas y productos</caption>
+              <thead>
+                <tr>
+                  <th className={th}>Forma de pago</th>
+                  <th className={`${th} text-right`}>Cuotas</th>
+                  <th className={`${th} text-right`}>Productos</th>
+                  <th className={`${th} text-right`}>Total</th>
+                </tr>
+              </thead>
+              <tbody>
+                {METHODS.map((method) => {
+                  const row = data.totals.byMethod[method];
+                  return (
+                    <tr key={method} className={tr}>
+                      <th scope="row" className={`${td} text-left font-medium`}>
+                        {methodLabel[method]}
+                      </th>
+                      <td className={`${td} text-right`}>{formatMoney(row.fees)}</td>
+                      <td className={`${td} text-right`}>{formatMoney(row.products)}</td>
+                      <td className={`${td} text-right font-medium`}>{formatMoney(row.total)}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+              <tfoot>
+                <tr className="border-t-2 border-tinta/20 bg-tiza/60">
+                  <th scope="row" className={`${td} text-left font-semibold`}>
+                    Total del día
+                  </th>
+                  <td className={`${td} text-right font-medium`}>{formatMoney(data.totals.fees)}</td>
+                  <td className={`${td} text-right font-medium`}>{formatMoney(data.totals.products)}</td>
+                  <td className={`${td} text-right font-display text-xl font-semibold`}>{formatMoney(data.totals.total)}</td>
+                </tr>
+              </tfoot>
+            </TableWrap>
+          </div>
 
           <section className="mt-10">
             <SectionTitle icon={<IconClock />} className="mb-3">
@@ -108,40 +138,51 @@ export default function CajaPage() {
                 {isToday ? "Hoy aún no se ha cobrado ninguna cuota ni se ha vendido nada." : "Este día no se cobró nada."}
               </EmptyState>
             ) : (
-              <TableWrap>
-                <thead>
-                  <tr>
-                    <th className={th}>Hora</th>
-                    <th className={th}>Tipo</th>
-                    <th className={th}>Descripción</th>
-                    <th className={th}>Cliente</th>
-                    <th className={th}>Método</th>
-                    <th className={`${th} text-right`}>Importe</th>
-                  </tr>
-                </thead>
-                <tbody>
+              <>
+                <ul className={`${card} divide-y divide-linea md:hidden`}>
                   {data.movements.map((movement) => (
-                    <tr key={`${movement.type}-${movement.id}`} className={tr}>
-                      <td className={td}>{formatTime(movement.date)}</td>
-                      <td className={td}>{movement.type === "FEE" ? "Cuota" : "Venta"}</td>
-                      <td className={td}>{movement.description}</td>
-                      <td className={td}>
-                        {!movement.client ? (
-                          <span className="text-tinta-suave">—</span>
-                        ) : movement.client.anonymizedAt ? (
-                          <span className="italic text-tinta-suave">Cliente eliminado (RGPD)</span>
-                        ) : (
-                          <Link href={`/clientes/${movement.client.id}`} className="font-medium hover:text-hierro hover:underline">
-                            {movement.client.lastName}, {movement.client.firstName}
-                          </Link>
-                        )}
-                      </td>
-                      <td className={td}>{methodLabel[movement.method]}</td>
-                      <td className={`${td} text-right font-medium`}>{formatMoney(movement.amount)}</td>
-                    </tr>
+                    <li key={`${movement.type}-${movement.id}`} className="px-4 py-3">
+                      <p className="flex justify-between gap-3">
+                        <span>
+                          <span className="font-medium">{formatTime(movement.date)}</span> ·{" "}
+                          {movement.type === "FEE" ? "Cuota" : "Venta"} · {methodLabel[movement.method]}
+                        </span>
+                        <span className="font-medium">{formatMoney(movement.amount)}</span>
+                      </p>
+                      <p>{movement.description}</p>
+                      {movement.client && <p className="text-sm">{clientName(movement.client)}</p>}
+                    </li>
                   ))}
-                </tbody>
-              </TableWrap>
+                </ul>
+                <div className="hidden md:block">
+                  <TableWrap>
+                    <thead>
+                      <tr>
+                        <th className={th}>Hora</th>
+                        <th className={th}>Tipo</th>
+                        <th className={th}>Descripción</th>
+                        <th className={th}>Cliente</th>
+                        <th className={th}>Método</th>
+                        <th className={`${th} text-right`}>Importe</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {data.movements.map((movement) => (
+                        <tr key={`${movement.type}-${movement.id}`} className={tr}>
+                          <td className={td}>{formatTime(movement.date)}</td>
+                          <td className={td}>{movement.type === "FEE" ? "Cuota" : "Venta"}</td>
+                          <td className={td}>{movement.description}</td>
+                          <td className={td}>
+                            {movement.client ? clientName(movement.client) : <span className="text-tinta-suave">—</span>}
+                          </td>
+                          <td className={td}>{methodLabel[movement.method]}</td>
+                          <td className={`${td} text-right font-medium`}>{formatMoney(movement.amount)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </TableWrap>
+                </div>
+              </>
             )}
             <p className="mt-3 text-sm text-tinta-suave">
               Las ventas anuladas no cuentan. Los pagos pendientes aparecen el día en que se cobran.
@@ -150,5 +191,15 @@ export default function CajaPage() {
         </>
       )}
     </>
+  );
+}
+
+// Enlace a la ficha del cliente, o aviso si sus datos se borraron (RGPD)
+function clientName(client: NonNullable<CashDay["movements"][number]["client"]>) {
+  if (client.anonymizedAt) return <span className="italic text-tinta-suave">Cliente eliminado (RGPD)</span>;
+  return (
+    <Link href={`/clientes/${client.id}`} className="font-medium hover:text-hierro hover:underline">
+      {client.lastName}, {client.firstName}
+    </Link>
   );
 }

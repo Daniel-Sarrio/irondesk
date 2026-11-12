@@ -255,35 +255,26 @@ export default function HoyPage() {
             Cuando a un artículo le queden pocas unidades, aparecerá aquí.
           </EmptyState>
         ) : (
-          <TableWrap>
-            <thead>
-              <tr>
-                <th className={th}>Artículo</th>
-                <th className={`${th} text-right`}>Quedan</th>
-                <th className={`${th} text-right`}>Aviso con</th>
-                <th className={th}>Estado</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.lowStock.map((variant) => {
-                const info = stockInfo[variant.state];
-                return (
-                  <tr key={variant.id} className={tr}>
-                    <td className={td}>
-                      <Link href={`/productos/${variant.productId}`} className="font-medium hover:text-hierro hover:underline">
-                        {variant.displayName}
-                      </Link>
-                    </td>
-                    <td className={`${td} text-right font-medium`}>{variant.stock}</td>
-                    <td className={`${td} text-right`}>{variant.minStock}</td>
-                    <td className={td}>
-                      <Status tone={info.tone}>{info.label}</Status>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </TableWrap>
+          // Lista y no tabla: son pocas filas y así se lee bien también en el móvil
+          <ul className={`${card} animate-rise divide-y divide-linea`}>
+            {data.lowStock.map((variant) => {
+              const info = stockInfo[variant.state];
+              return (
+                <li key={variant.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3">
+                  <Link href={`/productos/${variant.productId}`} className="font-medium hover:text-hierro hover:underline">
+                    {variant.displayName}
+                  </Link>
+                  <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                    <span>
+                      Quedan <strong>{variant.stock}</strong>
+                      <span className="text-tinta-suave"> · aviso con {variant.minStock}</span>
+                    </span>
+                    <Status tone={info.tone}>{info.label}</Status>
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
         )}
       </section>
     </>

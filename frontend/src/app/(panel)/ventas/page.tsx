@@ -10,6 +10,7 @@ import type { Sale } from "@/lib/types";
 import { SaleModal } from "@/components/SaleModal";
 import {
   Button,
+  card,
   EmptyState,
   ErrorNote,
   Field,
@@ -118,65 +119,73 @@ export default function VentasPage() {
           {sales.length === LIMIT && (
             <p className="mb-3 text-tinta-suave">Se muestran las {LIMIT} más recientes. Usa las fechas para ver otras.</p>
           )}
-          <TableWrap>
-            <thead>
-              <tr>
-                <th className={th}>Fecha y hora</th>
-                <th className={th}>Artículos</th>
-                <th className={th}>Cliente</th>
-                <th className={th}>Método</th>
-                <th className={`${th} text-right`}>Total</th>
-                <th className={th}>Estado</th>
-                <th className={th}>
-                  <span className="sr-only">Acciones</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {sales.map((sale) => {
-                const voided = sale.status === "VOIDED";
-                // Tachada, pero con el texto "Anulada": no se fía solo del estilo
-                const struck = voided ? "line-through decoration-tinta-suave text-tinta-suave" : "";
-                return (
-                  <tr key={sale.id} className={tr}>
-                    <td className={`${td} whitespace-nowrap ${struck}`}>{formatDateTime(sale.createdAt)}</td>
-                    <td className={`${td} ${struck}`}>
-                      <ul>
-                        {sale.items.map((item) => (
-                          <li key={item.id}>
-                            {item.quantity} × {itemName(item.productName, item.variantName)}
-                          </li>
-                        ))}
-                      </ul>
-                    </td>
-                    <td className={`${td} ${struck}`}>
-                      {!sale.client ? (
-                        <span className="text-tinta-suave">Sin cliente</span>
-                      ) : sale.client.anonymizedAt ? (
-                        <span className="italic text-tinta-suave">Cliente eliminado (RGPD)</span>
-                      ) : (
-                        <Link href={`/clientes/${sale.client.id}`} className="font-medium hover:text-hierro hover:underline">
-                          {sale.client.lastName}, {sale.client.firstName}
-                        </Link>
-                      )}
-                    </td>
-                    <td className={`${td} ${struck}`}>{methodLabel[sale.method]}</td>
-                    <td className={`${td} text-right font-medium ${struck}`}>{formatMoney(sale.total)}</td>
-                    <td className={td}>
-                      {voided ? <Status tone="neutral">Anulada</Status> : <Status tone="ok">Cobrada</Status>}
-                    </td>
-                    <td className={`${td} text-right`}>
-                      {!voided && (
-                        <Button variant="secondary" icon={<IconUndo />} onClick={() => setVoiding(sale)}>
-                          Anular venta
-                        </Button>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </TableWrap>
+          {/* En el móvil, una tarjeta por venta; desde tablet, la tabla */}
+          <ul className="space-y-3 md:hidden">
+            {sales.map((sale) => (
+              <SaleCard key={sale.id} sale={sale} onVoid={() => setVoiding(sale)} />
+            ))}
+          </ul>
+          <div className="hidden md:block">
+            <TableWrap>
+              <thead>
+                <tr>
+                  <th className={th}>Fecha y hora</th>
+                  <th className={th}>Artículos</th>
+                  <th className={th}>Cliente</th>
+                  <th className={th}>Método</th>
+                  <th className={`${th} text-right`}>Total</th>
+                  <th className={th}>Estado</th>
+                  <th className={th}>
+                    <span className="sr-only">Acciones</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {sales.map((sale) => {
+                  const voided = sale.status === "VOIDED";
+                  // Tachada, pero con el texto "Anulada": no se fía solo del estilo
+                  const struck = voided ? "line-through decoration-tinta-suave text-tinta-suave" : "";
+                  return (
+                    <tr key={sale.id} className={tr}>
+                      <td className={`${td} whitespace-nowrap ${struck}`}>{formatDateTime(sale.createdAt)}</td>
+                      <td className={`${td} ${struck}`}>
+                        <ul>
+                          {sale.items.map((item) => (
+                            <li key={item.id}>
+                              {item.quantity} × {itemName(item.productName, item.variantName)}
+                            </li>
+                          ))}
+                        </ul>
+                      </td>
+                      <td className={`${td} ${struck}`}>
+                        {!sale.client ? (
+                          <span className="text-tinta-suave">Sin cliente</span>
+                        ) : sale.client.anonymizedAt ? (
+                          <span className="italic text-tinta-suave">Cliente eliminado (RGPD)</span>
+                        ) : (
+                          <Link href={`/clientes/${sale.client.id}`} className="font-medium hover:text-hierro hover:underline">
+                            {sale.client.lastName}, {sale.client.firstName}
+                          </Link>
+                        )}
+                      </td>
+                      <td className={`${td} ${struck}`}>{methodLabel[sale.method]}</td>
+                      <td className={`${td} text-right font-medium ${struck}`}>{formatMoney(sale.total)}</td>
+                      <td className={td}>
+                        {voided ? <Status tone="neutral">Anulada</Status> : <Status tone="ok">Cobrada</Status>}
+                      </td>
+                      <td className={`${td} text-right`}>
+                        {!voided && (
+                          <Button variant="secondary" icon={<IconUndo />} onClick={() => setVoiding(sale)}>
+                            Anular venta
+                          </Button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </TableWrap>
+          </div>
         </>
       )}
 
@@ -214,5 +223,42 @@ export default function VentasPage() {
         </Modal>
       )}
     </>
+  );
+}
+
+// Una venta en el móvil: lo mismo que la fila de la tabla, en vertical
+function SaleCard({ sale, onVoid }: { sale: Sale; onVoid: () => void }) {
+  const voided = sale.status === "VOIDED";
+  const struck = voided ? "line-through decoration-tinta-suave text-tinta-suave" : "";
+
+  return (
+    <li className={`${card} p-4`}>
+      <div className="flex items-start justify-between gap-3">
+        <p className={`text-sm ${voided ? struck : "text-tinta-suave"}`}>
+          {formatDateTime(sale.createdAt)} · {methodLabel[sale.method]}
+        </p>
+        {voided ? <Status tone="neutral">Anulada</Status> : <Status tone="ok">Cobrada</Status>}
+      </div>
+      <ul className={`mt-1 ${struck}`}>
+        {sale.items.map((item) => (
+          <li key={item.id}>
+            {item.quantity} × {itemName(item.productName, item.variantName)}
+          </li>
+        ))}
+      </ul>
+      {sale.client && (
+        <p className={`text-sm ${struck}`}>
+          {sale.client.anonymizedAt ? "Cliente eliminado (RGPD)" : `${sale.client.firstName} ${sale.client.lastName}`}
+        </p>
+      )}
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+        <p className={`font-display text-2xl font-semibold ${struck}`}>{formatMoney(sale.total)}</p>
+        {!voided && (
+          <Button variant="secondary" icon={<IconUndo />} onClick={onVoid}>
+            Anular venta
+          </Button>
+        )}
+      </div>
+    </li>
   );
 }
