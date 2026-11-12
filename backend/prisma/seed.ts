@@ -1,10 +1,12 @@
 // Datos iniciales.
 //   npm run db:seed        -> crea el administrador, los datos del gimnasio y planes de ejemplo
 //   npm run db:seed:demo   -> además, añade 40 clientes FALSOS con pagos de los últimos 12 meses
+//                             y 3 productos con unas ventas de ejemplo (si aún no hay productos)
 //
 // Se puede ejecutar varias veces sin duplicar nada.
 
 import bcrypt from "bcryptjs";
+import { Prisma } from "@prisma/client";
 import { prisma } from "../src/prisma";
 import { addDays, addMonths, startOfMonth, startOfToday } from "../src/utils/dates";
 import { calculateMembershipDates } from "../src/utils/memberships";
@@ -146,9 +148,127 @@ function randomJoinDate(today: Date): Date {
   return date > today ? today : date;
 }
 
+// ---------- Productos y ventas de ejemplo ----------
+
+// Stock que queda al final, después de las ventas de ejemplo.
+// Hay una versión con poco stock (Creatina 500 g) y otra agotada (vainilla).
+const demoProducts = [
+  {
+    name: "Creatina",
+    category: "Suplementos",
+    description: "Creatina monohidrato en polvo.",
+    variants: [
+      { name: "1 kg", price: 29.9, stock: 6, minStock: 3 },
+      { name: "500 g", price: 17.5, stock: 2, minStock: 3 },
+    ],
+  },
+  {
+    name: "Crema de arroz",
+    category: "Suplementos",
+    description: null,
+    variants: [
+      { name: "Vainilla", price: 14.9, stock: 0, minStock: 2 },
+      { name: "Chocolate", price: 14.9, stock: 8, minStock: 2 },
+    ],
+  },
+  // Producto simple: una sola versión sin nombre
+  { name: "Shaker", category: "Accesorios", description: "Shaker de 700 ml.", variants: [{ name: null, price: 6, stock: 12, minStock: 4 }] },
+];
+
+// Ventas de ejemplo: [meses atrás, día, hora, método, artículos ("Producto|Versión": unidades)]
+// La de 0 meses atrás es de hoy, dos horas antes de ejecutar el seed.
+const demoSales: [number, number, number, (typeof methods)[number], Record<string, number>][] = [
+  [5, 3, 11, "CASH", { "Creatina|1 kg": 1 }],
+  [4, 10, 18, "CARD", { "Crema de arroz|Vainilla": 2, "Shaker|": 1 }],
+  [4, 21, 19, "CASH", { "Creatina|500 g": 1 }],
+  [3, 5, 10, "CASH", { "Shaker|": 2 }],
+  [2, 14, 17, "TRANSFER", { "Creatina|1 kg": 2 }],
+  [2, 27, 20, "CARD", { "Crema de arroz|Vainilla": 4, "Crema de arroz|Chocolate": 1 }],
+  [1, 8, 12, "CASH", { "Creatina|500 g": 2, "Shaker|": 1 }],
+  [0, 0, 0, "CASH", { "Crema de arroz|Chocolate": 1 }],
+];
+
+// Se crean solo si aún no hay ningún producto (haya o no clientes).
+// El stock y su historial cuadran: entra el stock inicial hace 6 meses y
+// cada venta lo va bajando hasta el stock final de demoProducts.
+async function seedProducts() {
+  if ((await prisma.product.count()) > 0) {
+    console.log("Ya hay productos en la base de datos: no se añaden los de ejemplo.");
+    return;
+  }
+
+  const today = startOfToday();
+  const admin = await prisma.admin.findFirst();
+  const someClient = await prisma.client.findFirst({ where: { anonymizedAt: null } });
+  const saleDate = ([monthsAgo, day, hour]: (typeof demoSales)[number]) =>
+    monthsAgo === 0
+      ? new Date(Date.now() - 2 * 3_600_000)
+      : new Date(addDays(addMonths(startOfMonth(today), -monthsAgo), day - 1).getTime() + hour * 3_600_000);
+
+  // Unidades vendidas de cada versión, para calcular el stock inicial
+  const sold = new Map<string, number>();
+  for (const [, , , , items] of demoSales) {
+    for (const [key, quantity] of Object.entries(items)) sold.set(key, (sold.get(key) ?? 0) + quantity);
+  }
+
+  const variantIds = new Map<string, { id: number; price: Prisma.Decimal; productName: string; variantName: string | null }>();
+  const stockSince = addMonths(startOfMonth(today), -6);
+
+  for (const { variants, ...product } of demoProducts) {
+    const created = await prisma.product.create({ data: { ...product, createdAt: stockSince } });
+    for (const variant of variants) {
+      const key = `${product.name}|${variant.name ?? ""}`;
+      const { id, price } = await prisma.productVariant.create({
+        data: {
+          ...variant,
+          productId: created.id,
+          createdAt: stockSince,
+          movements: {
+            create: { change: variant.stock + (sold.get(key) ?? 0), reason: "RESTOCK", note: "Stock inicial", createdAt: stockSince },
+          },
+        },
+      });
+      variantIds.set(key, { id, price, productName: product.name, variantName: variant.name });
+    }
+  }
+
+  for (const [index, sale] of demoSales.entries()) {
+    const createdAt = saleDate(sale);
+    const lines = Object.entries(sale[4]).map(([key, quantity]) => ({ ...variantIds.get(key)!, quantity }));
+    const total = lines.reduce((sum, line) => sum.add(line.price.mul(line.quantity)), new Prisma.Decimal(0));
+
+    const created = await prisma.sale.create({
+      data: {
+        method: sale[3],
+        total,
+        createdAt,
+        adminId: admin?.id ?? null,
+        clientId: index % 3 === 0 ? (someClient?.id ?? null) : null, // algunas, a un cliente
+        items: {
+          create: lines.map((line) => ({
+            variantId: line.id,
+            quantity: line.quantity,
+            unitPrice: line.price,
+            productName: line.productName,
+            variantName: line.variantName,
+          })),
+        },
+      },
+    });
+    await prisma.stockMovement.createMany({
+      data: lines.map((line) => ({ variantId: line.id, change: -line.quantity, reason: "SALE" as const, saleId: created.id, createdAt })),
+    });
+  }
+
+  console.log(`Añadidos ${demoProducts.length} productos de ejemplo y ${demoSales.length} ventas.`);
+}
+
 async function main() {
   await seedBase();
-  if (process.argv.includes("--demo")) await seedDemo();
+  if (process.argv.includes("--demo")) {
+    await seedDemo();
+    await seedProducts();
+  }
 }
 
 main()

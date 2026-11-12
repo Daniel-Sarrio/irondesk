@@ -62,7 +62,8 @@ export async function createSale(input: NewSale, adminId: number | null) {
       });
       if (count === 0) {
         const { stock } = await tx.productVariant.findUniqueOrThrow({ where: { id: variantId } });
-        throw new HttpError(409, stock === 0 ? `No queda stock de ${name}.` : `Solo quedan ${stock} de ${name}.`);
+        const left = stock === 0 ? `No queda stock de ${name}.` : stock === 1 ? `Solo queda 1 de ${name}.` : `Solo quedan ${stock} de ${name}.`;
+        throw new HttpError(409, left);
       }
 
       total = total.add(variant.price.mul(quantity)); // Decimal: sin errores de redondeo
