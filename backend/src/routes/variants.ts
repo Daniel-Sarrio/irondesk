@@ -2,6 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../prisma";
 import { sameName } from "../utils/products";
+import { updateStock } from "../utils/stock";
 import { imageUpload, removeProductImage, saveProductImage } from "../utils/uploads";
 import { idParam, optionalText, price, units } from "../utils/validation";
 
@@ -61,6 +62,34 @@ router.delete("/:id", async (req, res) => {
   await prisma.productVariant.delete({ where: { id } });
   await removeProductImage(variant.image);
   res.status(204).end();
+});
+
+const stockSchema = z.object({
+  mode: z.enum(["add", "set"]),
+  quantity: units, // nunca negativo: el stock no puede quedar por debajo de 0
+  note: optionalText,
+});
+
+// POST /api/variants/7/stock  { mode: "add" | "set", quantity, note? }
+router.post("/:id/stock", async (req, res) => {
+  const id = idParam.parse(req.params.id);
+  const data = stockSchema.parse(req.body);
+  res.json(await updateStock(id, data));
+});
+
+// GET /api/variants/7/movements  (historial de stock, del más reciente al más antiguo)
+router.get("/:id/movements", async (req, res) => {
+  const id = idParam.parse(req.params.id);
+  const { limit } = z.object({ limit: z.coerce.number().int().min(1).max(200).default(50) }).parse(req.query);
+  await prisma.productVariant.findUniqueOrThrow({ where: { id } }); // 404 si no existe
+
+  const movements = await prisma.stockMovement.findMany({
+    where: { variantId: id },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    take: limit,
+    include: { sale: { select: { id: true, status: true } } },
+  });
+  res.json(movements);
 });
 
 // POST /api/variants/7/image  (multipart/form-data con el campo "image")
