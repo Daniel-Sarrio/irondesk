@@ -49,6 +49,15 @@ export interface Payment {
   client?: { id: number; firstName: string; lastName: string; memberNumber: number; anonymizedAt: string | null };
 }
 
+// Una página de la lista de pagos (GET /api/payments)
+export interface PaymentPage {
+  items: Payment[];
+  total: number; // pagos que cumplen el filtro, en todas las páginas
+  page: number;
+  pageSize: number;
+  totals: { paid: number; pending: number }; // euros, de todos los resultados
+}
+
 // Lo cobrado en un mes (GET /api/payments/monthly). Vienen todos los meses
 // del rango, también los de 0 €, del más antiguo al actual (que va el último).
 export interface MonthlyIncome {

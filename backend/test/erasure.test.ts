@@ -105,7 +105,7 @@ describe("borrar los datos personales de un cliente", () => {
     assert.equal(after.incomeThisMonth, before.incomeThisMonth);
     assert.equal(before.pendingAmount - after.pendingAmount, 10); // su cobro suelto pendiente ya no cuenta
 
-    const listed = (await call("GET", `/payments?clientId=${client.id}`)).data;
+    const listed = (await call("GET", `/payments?clientId=${client.id}`)).data.items;
     assert.equal(listed.length, 1);
     assert.ok(listed[0].client.anonymizedAt);
   });

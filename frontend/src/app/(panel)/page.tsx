@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useApi } from "@/lib/hooks";
 import { describeRemaining, formatDate, formatMoney, formatTimestamp, methodLabel, todayLong } from "@/lib/format";
 import type { ReactNode } from "react";
-import type { DashboardData, Payment } from "@/lib/types";
+import type { DashboardData, PaymentPage } from "@/lib/types";
 import {
   buttonClass,
   card,
@@ -34,12 +34,13 @@ import {
 
 export default function HoyPage() {
   const { data, error } = useApi<DashboardData>("/dashboard");
-  const pending = useApi<Payment[]>("/payments?status=PENDING");
+  // Solo se muestran los 8 más recientes; el total sale del resumen
+  const pending = useApi<PaymentPage>("/payments?status=PENDING&pageSize=8");
 
   if (error) return <ErrorNote message={error} />;
   if (!data) return <Loading />;
 
-  const pendingPayments = pending.data ?? [];
+  const pendingPayments = pending.data?.items ?? [];
 
   return (
     <>
@@ -211,7 +212,7 @@ export default function HoyPage() {
               </tr>
             </thead>
             <tbody>
-              {pendingPayments.slice(0, 8).map((payment) => (
+              {pendingPayments.map((payment) => (
                 <tr key={payment.id} className={tr}>
                   <td className={td}>
                     <Link

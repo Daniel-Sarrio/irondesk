@@ -2,8 +2,9 @@ import { Router } from "express";
 import { z } from "zod";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "../prisma";
-import { addDays } from "../utils/dates";
+import { addDays, startOfDayInGym } from "../utils/dates";
 import { lastMonthKeys, monthStartUtc, sumByMonth } from "../utils/income";
+import { clientMatches, searchWords } from "../utils/search";
 import { amount, idParam, optionalText, paymentMethod } from "../utils/validation";
 
 const router = Router();
@@ -16,36 +17,78 @@ const paymentSchema = z.object({
   concept: optionalText,
 });
 
-const listQuery = z.object({
-  status: z.enum(["PAID", "PENDING"]).optional(),
-  clientId: z.coerce.number().int().positive().optional(),
-  from: z.coerce.date().optional(),
-  to: z.coerce.date().optional(),
-});
+const PAGE_SIZE = 25;
 
-// GET /api/payments?status=PENDING&from=2026-11-01&to=2026-11-30
-router.get("/", async (req, res) => {
-  const { status, clientId, from, to } = listQuery.parse(req.query);
-
-  const where: Prisma.PaymentWhereInput = {};
-  if (status) where.status = status;
-  if (clientId) where.clientId = clientId;
-  if (from || to) {
-    // "to" es inclusive: llegamos hasta el final de ese día
-    where.createdAt = { ...(from && { gte: from }), ...(to && { lt: addDays(to, 1) }) };
-  }
-
-  const payments = await prisma.payment.findMany({
-    where,
-    orderBy: { createdAt: "desc" },
-    take: 200,
-    include: {
-      client: { select: { id: true, firstName: true, lastName: true, memberNumber: true, anonymizedAt: true } },
-    },
+const listQuery = z
+  .object({
+    status: z.enum(["PAID", "PENDING"]).optional(),
+    clientId: z.coerce.number().int().positive().optional(),
+    q: z.string().trim().max(100).optional(), // nombre, teléfono, DNI o nº de socio del cliente
+    from: z.coerce.date().optional(), // días de calendario, ambos incluidos
+    to: z.coerce.date().optional(),
+    page: z.coerce.number().int().min(1).default(1),
+    pageSize: z.coerce.number().int().min(1).max(100).default(PAGE_SIZE),
+  })
+  .refine((query) => !query.from || !query.to || query.from <= query.to, {
+    message: "La fecha de inicio no puede ser posterior a la de fin",
+    path: ["from"],
   });
 
-  res.json(payments);
+// GET /api/payments?status=PENDING&q=garcia&from=2026-11-01&to=2026-11-30&page=2
+// Devuelve una página de pagos, el total de resultados y lo que suman
+// todos ellos (no solo los de la página).
+router.get("/", async (req, res) => {
+  const { status, clientId, q, from, to, page, pageSize } = listQuery.parse(req.query);
+
+  const filters: Prisma.PaymentWhereInput[] = [];
+  if (status) filters.push({ status });
+  if (clientId) filters.push({ clientId });
+  if (q) filters.push({ clientId: { in: await findClientIds(q) } });
+  if (from || to) {
+    // Por la fecha que se ve en la lista: la del cobro o, si está pendiente,
+    // la de registro. Los días empiezan a las 00:00 en la hora del gimnasio
+    // y "to" es inclusive: llegamos hasta el final de ese día.
+    const range = {
+      ...(from && { gte: startOfDayInGym(from) }),
+      ...(to && { lt: startOfDayInGym(addDays(to, 1)) }),
+    };
+    filters.push({ OR: [{ paidAt: range }, { paidAt: null, createdAt: range }] });
+  }
+  const where: Prisma.PaymentWhereInput = { AND: filters };
+
+  const [items, total, sums] = await Promise.all([
+    prisma.payment.findMany({
+      where,
+      // id como desempate: así el orden es siempre el mismo y ningún pago
+      // se repite ni se salta al cambiar de página
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      skip: (page - 1) * pageSize,
+      take: pageSize,
+      include: {
+        client: { select: { id: true, firstName: true, lastName: true, memberNumber: true, anonymizedAt: true } },
+      },
+    }),
+    prisma.payment.count({ where }),
+    prisma.payment.groupBy({ by: ["status"], where, _sum: { amount: true } }),
+  ]);
+
+  const sumOf = (wanted: "PAID" | "PENDING") =>
+    Number(sums.find((row) => row.status === wanted)?._sum.amount ?? 0);
+
+  res.json({ items, total, page, pageSize, totals: { paid: sumOf("PAID"), pending: sumOf("PENDING") } });
 });
+
+// Ids de los clientes que coinciden con la búsqueda, con las mismas reglas que
+// la lista de clientes (sin tildes ni mayúsculas). Los clientes borrados (RGPD)
+// ya no tienen nombre, así que no se pueden encontrar.
+async function findClientIds(q: string): Promise<number[]> {
+  const clients = await prisma.client.findMany({
+    where: { anonymizedAt: null },
+    select: { id: true, firstName: true, lastName: true, email: true, phone: true, dni: true, memberNumber: true },
+  });
+  const words = searchWords(q);
+  return clients.filter((client) => clientMatches(client, words)).map((client) => client.id);
+}
 
 const monthlyQuery = z.object({
   months: z.coerce.number().int().min(1).max(24).default(12),

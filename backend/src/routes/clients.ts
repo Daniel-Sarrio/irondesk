@@ -5,7 +5,7 @@ import { prisma } from "../prisma";
 import { startOfToday } from "../utils/dates";
 import { clientState } from "../utils/memberships";
 import { createRenewal, renews } from "../utils/renewals";
-import { normalizeForSearch } from "../utils/search";
+import { clientMatches, searchWords } from "../utils/search";
 import { idParam, optionalDate, optionalEmail, optionalText } from "../utils/validation";
 
 const router = Router();
@@ -61,19 +61,11 @@ router.get("/", async (req, res) => {
     },
   });
 
-  // Búsqueda: cada palabra debe aparecer en nombre, apellidos, email, teléfono,
-  // DNI o ser el nº de socio. Se filtra aquí y no en la base de datos para no
+  // Búsqueda (ver clientMatches). Se filtra aquí y no en la base de datos para no
   // tener en cuenta tildes ni símbolos ("alvarez" encuentra a "Álvarez").
   // Un gimnasio tiene pocos cientos de clientes, así que es rápido.
-  const words = (q ?? "").split(/\s+/).map(normalizeForSearch).filter(Boolean);
-  const found = clients.filter((client) => {
-    const fields = [client.firstName, client.lastName, client.email, client.phone, client.dni]
-      .filter((value): value is string => value !== null)
-      .map(normalizeForSearch);
-    return words.every(
-      (word) => fields.some((field) => field.includes(word)) || String(client.memberNumber) === word,
-    );
-  });
+  const words = searchWords(q);
+  const found = clients.filter((client) => clientMatches(client, words));
 
   res.json(found.map(withState));
 });

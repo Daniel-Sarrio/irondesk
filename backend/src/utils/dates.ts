@@ -2,6 +2,39 @@
 // Se guardan siempre a las 00:00 UTC para que no dependan de la zona
 // horaria del servidor.
 
+// Zona horaria del gimnasio. Se usa para los momentos concretos (cuándo se
+// cobró un pago), no para los días de calendario de las membresías.
+export const GYM_TIME_ZONE = "Europe/Madrid";
+
+const gymClock = new Intl.DateTimeFormat("en-US", {
+  timeZone: GYM_TIME_ZONE,
+  hourCycle: "h23",
+  year: "numeric",
+  month: "numeric",
+  day: "numeric",
+  hour: "numeric",
+  minute: "numeric",
+  second: "numeric",
+});
+
+// Cuánto va adelantada la hora del gimnasio respecto a UTC en un momento dado
+// (1 hora en invierno y 2 en verano en Madrid), en milisegundos.
+function gymOffsetMs(date: Date): number {
+  const part = (type: string) => Number(gymClock.formatToParts(date).find((p) => p.type === type)?.value);
+  const asUtc = Date.UTC(part("year"), part("month") - 1, part("day"), part("hour"), part("minute"), part("second"));
+  return asUtc - Math.floor(date.getTime() / 1000) * 1000;
+}
+
+/**
+ * Momento en que empieza un día de calendario en la hora del gimnasio.
+ * "2026-11-01" -> 2026-10-31T23:00:00Z (las 00:00 del 1 de noviembre en Madrid).
+ * Sirve para filtrar pagos por día: un cobro a las 00:30 es de ese día.
+ */
+export function startOfDayInGym(day: Date): Date {
+  const utcMidnight = toDateOnly(day);
+  return new Date(utcMidnight.getTime() - gymOffsetMs(utcMidnight));
+}
+
 export function startOfToday(): Date {
   const now = new Date();
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));

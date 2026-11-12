@@ -2,7 +2,7 @@
 
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { addMonths } from "../src/utils/dates";
+import { addMonths, startOfDayInGym } from "../src/utils/dates";
 import { periodEnd } from "../src/utils/memberships";
 
 const day = (iso: string) => new Date(`${iso}T00:00:00Z`);
@@ -41,5 +41,20 @@ describe("fin de un periodo", () => {
 
   test("un plan de 30 días que empieza el día 1 termina el día 30", () => {
     assert.deepEqual(periodEnd(day("2026-11-01"), { duration: 30, durationUnit: "DAYS" }), day("2026-11-30"));
+  });
+});
+
+describe("inicio de un día en la hora del gimnasio (Madrid)", () => {
+  test("en invierno el día empieza a las 23:00 UTC del día anterior", () => {
+    assert.deepEqual(startOfDayInGym(day("2026-11-01")), new Date("2026-10-31T23:00:00Z"));
+  });
+
+  test("en verano empieza a las 22:00 UTC del día anterior", () => {
+    assert.deepEqual(startOfDayInGym(day("2026-07-15")), new Date("2026-07-14T22:00:00Z"));
+  });
+
+  test("los días del cambio de hora también empiezan a medianoche", () => {
+    assert.deepEqual(startOfDayInGym(day("2026-03-29")), new Date("2026-03-28T23:00:00Z")); // se adelanta esa madrugada
+    assert.deepEqual(startOfDayInGym(day("2026-10-25")), new Date("2026-10-24T22:00:00Z")); // se atrasa esa madrugada
   });
 });

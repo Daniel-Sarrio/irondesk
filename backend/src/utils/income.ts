@@ -1,11 +1,12 @@
 import type { Prisma } from "@prisma/client";
+import { GYM_TIME_ZONE } from "./dates";
 
 // Ingresos agrupados por mes.
-// Los meses se cuentan en la hora de España (Europe/Madrid), no en UTC:
+// Los meses se cuentan en la hora del gimnasio (Europe/Madrid), no en UTC:
 // un cobro a las 00:30 del día 1 es de ese mes, aunque en UTC aún sea el anterior.
 
 const yearMonth = new Intl.DateTimeFormat("en-US", {
-  timeZone: "Europe/Madrid",
+  timeZone: GYM_TIME_ZONE,
   year: "numeric",
   month: "2-digit",
 });

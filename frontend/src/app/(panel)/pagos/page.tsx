@@ -6,7 +6,7 @@ import type { FormEvent } from "react";
 import { api, ApiError } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
 import { formatMoney, formatTimestamp, methodLabel } from "@/lib/format";
-import type { Client, Payment, PaymentMethod } from "@/lib/types";
+import type { Client, PaymentMethod, PaymentPage } from "@/lib/types";
 import { MonthlyIncomeChart } from "@/components/MonthlyIncomeChart";
 import { PaymentActions } from "@/components/PaymentActions";
 import {
@@ -34,7 +34,7 @@ const filters = [
   { value: "PENDING", label: "Pendientes" },
 ];
 
-const LIMIT = 200; // el backend devuelve como máximo los 200 más recientes
+const LIMIT = 100; // el máximo de pagos por página que acepta el backend
 
 export default function PagosPage() {
   const [status, setStatus] = useState("");
@@ -43,17 +43,15 @@ export default function PagosPage() {
   // Sube cada vez que cambian los pagos, para que el gráfico se recargue
   const [chartKey, setChartKey] = useState(0);
 
-  const { data: payments, error, reload: reloadList } = useApi<Payment[]>(
-    `/payments${status ? `?status=${status}` : ""}`,
+  const { data, error, reload: reloadList } = useApi<PaymentPage>(
+    `/payments?pageSize=${LIMIT}${status ? `&status=${status}` : ""}`,
   );
+  const payments = data?.items;
 
   function reload() {
     reloadList();
     setChartKey((key) => key + 1);
   }
-
-  const total = (wanted: Payment["status"]) =>
-    (payments ?? []).filter((p) => p.status === wanted).reduce((sum, p) => sum + Number(p.amount), 0);
 
   return (
     <>
@@ -105,8 +103,8 @@ export default function PagosPage() {
       ) : (
         <>
           <p className="mb-3 text-tinta-suave">
-            En esta lista: {formatMoney(total("PAID"))} cobrados y {formatMoney(total("PENDING"))} pendientes.
-            {payments.length === LIMIT && ` Se muestran los ${LIMIT} más recientes.`}
+            En esta lista: {formatMoney(data.totals.paid)} cobrados y {formatMoney(data.totals.pending)} pendientes.
+            {data.total > payments.length && ` Se muestran los ${payments.length} más recientes de ${data.total}.`}
           </p>
           <TableWrap>
             <thead>

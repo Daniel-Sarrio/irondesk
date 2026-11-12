@@ -2,7 +2,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { normalizeForSearch } from "../src/utils/search";
+import { clientMatches, normalizeForSearch, searchWords } from "../src/utils/search";
 
 test("quita tildes y mayúsculas", () => {
   assert.equal(normalizeForSearch("Álvarez"), "alvarez");
@@ -23,4 +23,29 @@ test("quita espacios, guiones, puntos y apóstrofos", () => {
 
 test("un texto solo de símbolos queda vacío", () => {
   assert.equal(normalizeForSearch("---"), "");
+});
+
+test("separa la búsqueda en palabras ya preparadas", () => {
+  assert.deepEqual(searchWords("  Lucía   García "), ["lucia", "garcia"]);
+  assert.deepEqual(searchWords(undefined), []);
+});
+
+const lucia = {
+  firstName: "Lucía",
+  lastName: "García Peña",
+  email: null,
+  phone: "600 00 00 01",
+  dni: null,
+  memberNumber: 17,
+};
+
+test("un cliente coincide si están todas las palabras, en cualquier campo", () => {
+  assert.equal(clientMatches(lucia, searchWords("lucia pena")), true);
+  assert.equal(clientMatches(lucia, searchWords("600000001")), true);
+  assert.equal(clientMatches(lucia, searchWords("lucia lopez")), false);
+});
+
+test("el nº de socio tiene que ser exacto", () => {
+  assert.equal(clientMatches(lucia, searchWords("17")), true);
+  assert.equal(clientMatches(lucia, searchWords("7")), false); // no basta con que esté dentro del 17
 });
