@@ -7,6 +7,7 @@ import { api, ApiError } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
 import { formatMoney, formatTimestamp, methodLabel } from "@/lib/format";
 import type { Client, Payment, PaymentMethod } from "@/lib/types";
+import { MonthlyIncomeChart } from "@/components/MonthlyIncomeChart";
 import { PaymentActions } from "@/components/PaymentActions";
 import {
   Button,
@@ -39,8 +40,17 @@ export default function PagosPage() {
   const [status, setStatus] = useState("");
   const [creating, setCreating] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  // Sube cada vez que cambian los pagos, para que el gráfico se recargue
+  const [chartKey, setChartKey] = useState(0);
 
-  const { data: payments, error, reload } = useApi<Payment[]>(`/payments${status ? `?status=${status}` : ""}`);
+  const { data: payments, error, reload: reloadList } = useApi<Payment[]>(
+    `/payments${status ? `?status=${status}` : ""}`,
+  );
+
+  function reload() {
+    reloadList();
+    setChartKey((key) => key + 1);
+  }
 
   const total = (wanted: Payment["status"]) =>
     (payments ?? []).filter((p) => p.status === wanted).reduce((sum, p) => sum + Number(p.amount), 0);
@@ -57,6 +67,8 @@ export default function PagosPage() {
           </Button>
         }
       />
+
+      <MonthlyIncomeChart refreshKey={chartKey} />
 
       <div role="group" aria-label="Filtrar por estado" className="mb-4 flex flex-wrap gap-2">
         {filters.map((filter) => (

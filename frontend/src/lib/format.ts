@@ -30,6 +30,58 @@ export function formatMoney(value: string | number): string {
   return money.format(Number(value));
 }
 
+// Euros sin céntimos, para el eje de un gráfico: "1600 €"
+const moneyRounded = new Intl.NumberFormat("es-ES", {
+  style: "currency",
+  currency: "EUR",
+  maximumFractionDigits: 0,
+});
+
+export function formatMoneyRounded(value: number): string {
+  return moneyRounded.format(value);
+}
+
+// Variación en porcentaje con su signo: "+12 %", "−8 %"
+const percentChange = new Intl.NumberFormat("es-ES", {
+  style: "percent",
+  maximumFractionDigits: 0,
+  signDisplay: "exceptZero",
+});
+
+export function formatPercentChange(ratio: number): string {
+  return percentChange.format(ratio);
+}
+
+// Meses que manda el backend como texto: "2026-11".
+// Se convierten al día 1 a las 00:00 UTC y se formatean en UTC, así el mes
+// nunca cambia por la zona horaria del navegador.
+function monthToDate(month: string): Date {
+  const [year, monthNumber] = month.split("-").map(Number);
+  return new Date(Date.UTC(year, monthNumber - 1, 1));
+}
+
+const monthShort = new Intl.DateTimeFormat("es-ES", { month: "short", timeZone: "UTC" });
+const monthLong = new Intl.DateTimeFormat("es-ES", { month: "long", year: "numeric", timeZone: "UTC" });
+
+// "2026-11" -> "nov"
+export function formatMonthShort(month: string): string {
+  return monthShort.format(monthToDate(month)).replace(".", "");
+}
+
+// "2026-11" -> "noviembre de 2026"
+export function formatMonthLong(month: string): string {
+  return monthLong.format(monthToDate(month));
+}
+
+// "2026-11" -> "2026"
+export function monthYear(month: string): string {
+  return month.slice(0, 4);
+}
+
+export function capitalize(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 export function todayLong(): string {
   const text = new Intl.DateTimeFormat("es-ES", {
     weekday: "long",

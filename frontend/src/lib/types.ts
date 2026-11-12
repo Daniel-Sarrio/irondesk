@@ -49,6 +49,14 @@ export interface Payment {
   client?: { id: number; firstName: string; lastName: string; memberNumber: number; anonymizedAt: string | null };
 }
 
+// Lo cobrado en un mes (GET /api/payments/monthly). Vienen todos los meses
+// del rango, también los de 0 €, del más antiguo al actual (que va el último).
+export interface MonthlyIncome {
+  month: string; // "2026-11"
+  total: number; // euros, ya como número: 1234.5
+  count: number; // nº de pagos cobrados
+}
+
 export interface Client {
   id: number;
   memberNumber: number;
