@@ -1,5 +1,20 @@
 import type { NextFunction, Request, Response } from "express";
+import { MulterError } from "multer";
 import { ZodError } from "zod";
+
+// Error con su código HTTP y un mensaje para el usuario.
+//   throw new HttpError(409, "Solo quedan 2 de Creatina 1 kg");
+// Hace falta dentro de una transacción: si la ruta respondiera a mano, la
+// transacción no se enteraría y no desharía lo que ya hizo. Al lanzarlo, Prisma
+// deshace todo y el error llega aquí.
+export class HttpError extends Error {
+  status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
 
 // Un único sitio donde se convierten los errores en respuestas.
 // Express 5 envía aquí automáticamente los errores de las rutas async,
@@ -13,6 +28,20 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
         field: issue.path.join("."),
         message: issue.message,
       })),
+    });
+    return;
+  }
+
+  if (err instanceof HttpError) {
+    res.status(err.status).json({ error: err.message });
+    return;
+  }
+
+  // Al subir una imagen: demasiado grande, o enviada con otro nombre de campo
+  if (err instanceof MulterError) {
+    const tooBig = err.code === "LIMIT_FILE_SIZE";
+    res.status(tooBig ? 413 : 400).json({
+      error: tooBig ? "La imagen pesa más de 3 MB. Elige otra más pequeña." : "No se ha podido leer la imagen enviada.",
     });
     return;
   }

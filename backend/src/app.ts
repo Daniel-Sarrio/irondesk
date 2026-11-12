@@ -5,6 +5,7 @@ import { config } from "./config";
 import { prisma } from "./prisma";
 import { requireAuth } from "./middleware/auth";
 import { errorHandler } from "./middleware/errors";
+import { ensureUploadDirs, PRODUCT_IMAGES_DIR } from "./utils/uploads";
 import authRoutes from "./routes/auth";
 import clientRoutes from "./routes/clients";
 import planRoutes from "./routes/plans";
@@ -47,6 +48,13 @@ app.use("/api/payments", paymentRoutes);
 app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/products", productRoutes);
 app.use("/api/variants", variantRoutes);
+
+// Imágenes de los productos. Están detrás de requireAuth (solo las ve quien ha
+// iniciado sesión) y pasan por el rewrite de Next.js como el resto de /api.
+// Sus nombres son aleatorios y no se reutilizan, así que el navegador puede
+// guardarlas en caché sin miedo a ver una imagen vieja.
+ensureUploadDirs();
+app.use("/api/uploads/products", express.static(PRODUCT_IMAGES_DIR, { maxAge: "30d", immutable: true, index: false }));
 
 app.use("/api", (_req, res) => {
   res.status(404).json({ error: "Ruta no encontrada" });

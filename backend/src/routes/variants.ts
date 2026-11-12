@@ -2,6 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../prisma";
 import { sameName } from "../utils/products";
+import { imageUpload, removeProductImage, saveProductImage } from "../utils/uploads";
 import { idParam, optionalText, price, units } from "../utils/validation";
 
 const router = Router();
@@ -58,6 +59,26 @@ router.delete("/:id", async (req, res) => {
   }
 
   await prisma.productVariant.delete({ where: { id } });
+  await removeProductImage(variant.image);
+  res.status(204).end();
+});
+
+// POST /api/variants/7/image  (multipart/form-data con el campo "image")
+router.post("/:id/image", imageUpload, async (req, res) => {
+  const id = idParam.parse(req.params.id);
+  const before = await prisma.productVariant.findUniqueOrThrow({ where: { id } });
+  const image = await saveProductImage(req.file);
+  await prisma.productVariant.update({ where: { id }, data: { image } });
+  await removeProductImage(before.image);
+  res.json({ image });
+});
+
+// DELETE /api/variants/7/image  (vuelve a usar la imagen del producto)
+router.delete("/:id/image", async (req, res) => {
+  const id = idParam.parse(req.params.id);
+  const before = await prisma.productVariant.findUniqueOrThrow({ where: { id } });
+  await prisma.productVariant.update({ where: { id }, data: { image: null } });
+  await removeProductImage(before.image);
   res.status(204).end();
 });
 

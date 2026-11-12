@@ -2,6 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../prisma";
 import { sameName, withSummary, withVariants } from "../utils/products";
+import { imageUpload, removeProductImage, saveProductImage } from "../utils/uploads";
 import { idParam, optionalText, price, units } from "../utils/validation";
 
 const router = Router();
@@ -82,7 +83,7 @@ router.put("/:id", async (req, res) => {
 // versiones y su historial de stock.
 router.delete("/:id", async (req, res) => {
   const id = idParam.parse(req.params.id);
-  await prisma.product.findUniqueOrThrow({ where: { id } }); // 404 si no existe
+  const product = await prisma.product.findUniqueOrThrow({ where: { id }, include: { variants: true } });
 
   const sales = await prisma.saleItem.count({ where: { variant: { productId: id } } });
   if (sales > 0) {
@@ -91,6 +92,29 @@ router.delete("/:id", async (req, res) => {
   }
 
   await prisma.product.delete({ where: { id } });
+  // Sus imágenes ya no las usa nadie
+  await removeProductImage(product.image);
+  for (const variant of product.variants) await removeProductImage(variant.image);
+  res.status(204).end();
+});
+
+// POST /api/products/3/image  (multipart/form-data con el campo "image")
+// Sustituye la imagen anterior, que se borra del disco.
+router.post("/:id/image", imageUpload, async (req, res) => {
+  const id = idParam.parse(req.params.id);
+  const before = await prisma.product.findUniqueOrThrow({ where: { id } });
+  const image = await saveProductImage(req.file);
+  await prisma.product.update({ where: { id }, data: { image } });
+  await removeProductImage(before.image);
+  res.json({ image });
+});
+
+// DELETE /api/products/3/image
+router.delete("/:id/image", async (req, res) => {
+  const id = idParam.parse(req.params.id);
+  const before = await prisma.product.findUniqueOrThrow({ where: { id } });
+  await prisma.product.update({ where: { id }, data: { image: null } });
+  await removeProductImage(before.image);
   res.status(204).end();
 });
 
