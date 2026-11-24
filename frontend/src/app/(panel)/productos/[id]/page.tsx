@@ -156,7 +156,7 @@ export default function ProductoDetallePage() {
         <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
           <SectionTitle icon={<IconStack />}>{hasVersions ? "Versiones" : "Precio y stock"}</SectionTitle>
           <Button variant="secondary" icon={<IconPlus />} onClick={() => setDialog({ kind: "variant" })}>
-            Añadir versión
+            Añadir variación
           </Button>
         </div>
         <VariantTable
