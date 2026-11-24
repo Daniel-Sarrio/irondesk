@@ -10,11 +10,13 @@ Panel de administración para gimnasios de barrio. Sustituye al cuaderno y las f
 - **Membresías**: al asignar un plan se calcula la fecha de caducidad; si el cliente renueva antes de tiempo, no pierde días.
 - **Pagos**: cobrados y pendientes, con forma de pago. Se pueden registrar al asignar el plan o por separado. Gráfico de lo ingresado cada mes, separando cuotas y ventas de productos.
 - **Productos**: inventario del gimnasio con imágenes. Cada producto puede tener versiones (tamaños, sabores) con su propio precio, stock y aviso de poco stock. Historial de cada cambio de stock (ventas, mercancía recibida y recuentos).
-- **Ventas**: lo que se vende en recepción. Al vender baja el stock y el importe suma a la caja del día y a los ingresos del mes. Una venta se puede anular: el stock vuelve y deja de contar.
-- **Caja**: lo ingresado cada día por forma de pago (efectivo, tarjeta, transferencia), separando cuotas y productos, con la lista de movimientos. De momento solo consulta; el cierre de caja llegará después.
+- **Ventas**: lo que se vende en recepción. Al vender baja el stock y el importe suma a la caja del día y a los ingresos del mes. Cada venta tiene su ticket (factura simplificada) con numeración correlativa por año y desglose del IVA, listo para imprimir.
+- **Devoluciones**: se puede devolver una parte de una venta o toda (anularla), siempre con un motivo. Las unidades vuelven al stock y el dinero se resta de la caja del día de la devolución, con su ticket rectificativo.
+- **Caja**: lo ingresado cada día por forma de pago (efectivo, tarjeta, transferencia), separando cuotas y productos, con la lista de movimientos. Entradas y salidas de efectivo (cambio, pagos a proveedores, retiradas) y **cierre de caja**: fondo inicial, efectivo esperado, contado, diferencia y lo que se deja para el día siguiente. Un día cerrado ya no admite cambios (se puede reabrir).
+- **Ajustes**: nombre, razón social, NIF y dirección del gimnasio, que salen en los tickets.
 - **Acceso**: inicio de sesión de administrador con cookie segura.
 
-Pendiente: cierre de caja, planes de entrenamiento, seguimiento de progreso, cierre de caja, configuración del perfil, avisos de caducidad por email e importación de clientes desde CSV.
+Pendiente: planes de entrenamiento, seguimiento de progreso, configuración del perfil, avisos de caducidad por email e importación de clientes desde CSV.
 
 ## Tecnologías
 
@@ -140,8 +142,10 @@ DATABASE_URL="postgresql://postgres:TU_CONTRASEÑA@localhost:5432/irondesk"
 - **Sin CORS.** El navegador llama a `/api/...` en el mismo dominio que el frontend y Next.js reenvía esas peticiones al backend (`rewrites` en `frontend/next.config.ts`). Así la cookie de sesión es del mismo origen.
 - **El estado de un cliente se calcula.** En la base de datos solo se guarda si está de baja. Que esté activo, por caducar o caducado depende de la fecha de fin de su última membresía.
 - **Fechas de membresías.** Una membresía cubre desde el día de inicio hasta el de fin, ambos incluidos: un plan de 30 días que empieza el día 1 termina el día 30. Se guardan como días de calendario (00:00 UTC), sin depender de la zona horaria del servidor.
-- **Dinero.** Los importes son `Decimal` en PostgreSQL, nunca `float`. Los totales (del día, del mes) no se guardan en ninguna tabla: se calculan siempre a partir de los pagos cobrados y las ventas no anuladas, con una única función (`backend/src/utils/income.ts`) que usan el gráfico de Pagos, el «cobrado este mes» de Hoy y la Caja. Los días y los meses se cuentan en la hora de Madrid.
-- **Ventas seguras.** Cada venta se guarda en una transacción: o se guarda todo (venta, líneas, stock y movimientos) o nada. El precio sale de la base de datos, no del navegador, y el stock se baja con una condición (`stock >= cantidad`), así que dos ventas a la vez de la última unidad nunca dejan el stock en negativo: la segunda recibe un aviso. Cada línea guarda una copia del nombre y del precio, para que renombrar un producto no cambie el historial.
+- **Dinero.** Los importes son `Decimal` en PostgreSQL, nunca `float`. Los totales (del día, del mes) no se guardan en ninguna tabla: se calculan siempre a partir de los pagos cobrados, las ventas y las devoluciones, con una única función (`backend/src/utils/income.ts`) que usan el gráfico de Pagos, el «cobrado este mes» de Hoy y la Caja. Los días y los meses se cuentan en la hora de Madrid.
+- **Ventas seguras.** Cada venta se guarda en una transacción: o se guarda todo (venta, líneas, stock y movimientos) o nada. El precio sale de la base de datos, no del navegador, y el stock se baja con una condición (`stock >= cantidad`), así que dos ventas a la vez de la última unidad nunca dejan el stock en negativo: la segunda recibe un aviso. Cada línea guarda una copia del nombre, del precio y del IVA, para que cambiar un producto no altere el historial.
+- **El pasado no cambia.** Una venta cuenta siempre el día en que se hizo; si después se devuelve algo, la devolución resta el día en que se hace. Con la caja de un día cerrada no se puede registrar ni cambiar nada que mueva dinero ese día (cobros, ventas, devoluciones, entradas y salidas de efectivo, deshacer o borrar cobros): la comprobación está en un solo sitio, `backend/src/utils/cash.ts`.
+- **Tickets e IVA.** Los precios llevan el IVA incluido. Cada producto tiene su tipo (21, 10, 4 o 0 %) y el ticket desglosa base y cuota por tipo. Las ventas se numeran `T2026-000001` y las devoluciones `R2026-000001`, sin huecos: el contador sube dentro de la misma transacción que la venta. Para que el ticket valga como factura simplificada hay que rellenar la razón social y el NIF en Ajustes. Consulta con tu gestoría el IVA de cada producto.
 - **Productos con ventas no se borran**, se desactivan (como los planes). Sin ventas, se borran junto con sus imágenes.
 - **Imágenes de productos.** Se suben con `multer` (solo JPEG, PNG o WEBP, máximo 3 MB, comprobando los primeros bytes del archivo y no solo la extensión) y se guardan en `backend/uploads/products/` con un nombre aleatorio. En la base de datos solo va el nombre del archivo. Se sirven en `/api/uploads/products/...`, solo con la sesión iniciada. La carpeta `backend/uploads` no se sube a git.
 - **El frontend usa webpack, no Turbopack.** Turbopack necesita un binario nativo de Next.js que el *Control inteligente de aplicaciones* de Windows bloquea. Por eso `npm run dev` y `npm run build` llevan `--webpack`, y Tailwind se procesa con PostCSS (`frontend/postcss.config.mjs`).
@@ -155,7 +159,7 @@ irondesk/
 │   ├── prisma/               esquema de la base de datos y seed
 │   ├── src/
 │   │   ├── routes/           auth, clients, plans, memberships, payments, dashboard,
-│   │   │                     products, variants, sales, cash
+│   │   │                     products, variants, sales, cash, settings
 │   │   ├── middleware/       sesión y manejo de errores
 │   │   └── utils/            fechas, membresías, ingresos, ventas, stock, imágenes y validación
 │   └── uploads/              imágenes de los productos (no va a git)

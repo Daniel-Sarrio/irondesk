@@ -10,6 +10,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "../src/prisma";
 import { addDays, addMonths, startOfMonth, startOfToday } from "../src/utils/dates";
 import { calculateMembershipDates } from "../src/utils/memberships";
+import { nextTicketNumber } from "../src/utils/tickets";
 
 const firstNames = ["Lucía", "Marcos", "Carmen", "Javier", "Paula", "Sergio", "Marta", "Álvaro", "Elena", "Pablo", "Laura", "Adrián", "Irene", "Rubén", "Nuria", "Hugo", "Sara", "Iván", "Claudia", "Óscar"];
 const lastNames = ["García", "Martínez", "López", "Sánchez", "Pérez", "Gómez", "Ruiz", "Hernández", "Díaz", "Moreno", "Muñoz", "Álvarez", "Romero", "Navarro", "Torres", "Domínguez", "Gil", "Serrano", "Blanco", "Molina"];
@@ -151,11 +152,14 @@ function randomJoinDate(today: Date): Date {
 // ---------- Productos y ventas de ejemplo ----------
 
 // Stock que queda al final, después de las ventas de ejemplo.
+// IVA de ejemplo: suplementos al 10 % y accesorios al 21 % (cada gimnasio debe
+// confirmar con su gestoría el tipo de sus productos).
 // Hay una versión con poco stock (Creatina 500 g) y otra agotada (vainilla).
 const demoProducts = [
   {
     name: "Creatina",
     category: "Suplementos",
+    taxRate: 10, // complementos alimenticios: confírmalo con tu gestoría
     description: "Creatina monohidrato en polvo.",
     variants: [
       { name: "1 kg", price: 29.9, stock: 6, minStock: 3 },
@@ -165,6 +169,7 @@ const demoProducts = [
   {
     name: "Crema de arroz",
     category: "Suplementos",
+    taxRate: 10,
     description: null,
     variants: [
       { name: "Vainilla", price: 14.9, stock: 0, minStock: 2 },
@@ -172,7 +177,13 @@ const demoProducts = [
     ],
   },
   // Producto simple: una sola versión sin nombre
-  { name: "Shaker", category: "Accesorios", description: "Shaker de 700 ml.", variants: [{ name: null, price: 6, stock: 12, minStock: 4 }] },
+  {
+    name: "Shaker",
+    category: "Accesorios",
+    description: "Shaker de 700 ml.",
+    taxRate: 21,
+    variants: [{ name: null, price: 6, stock: 12, minStock: 4 }],
+  },
 ];
 
 // Ventas de ejemplo: [meses atrás, día, hora, método, artículos ("Producto|Versión": unidades)]
@@ -211,7 +222,10 @@ async function seedProducts() {
     for (const [key, quantity] of Object.entries(items)) sold.set(key, (sold.get(key) ?? 0) + quantity);
   }
 
-  const variantIds = new Map<string, { id: number; price: Prisma.Decimal; productName: string; variantName: string | null }>();
+  const variantIds = new Map<
+    string,
+    { id: number; price: Prisma.Decimal; taxRate: number; productName: string; variantName: string | null }
+  >();
   const stockSince = addMonths(startOfMonth(today), -6);
 
   for (const { variants, ...product } of demoProducts) {
@@ -228,35 +242,40 @@ async function seedProducts() {
           },
         },
       });
-      variantIds.set(key, { id, price, productName: product.name, variantName: variant.name });
+      variantIds.set(key, { id, price, taxRate: product.taxRate, productName: product.name, variantName: variant.name });
     }
   }
 
+  // Las ventas van en orden de fecha, así sus números de ticket también
   for (const [index, sale] of demoSales.entries()) {
     const createdAt = saleDate(sale);
     const lines = Object.entries(sale[4]).map(([key, quantity]) => ({ ...variantIds.get(key)!, quantity }));
     const total = lines.reduce((sum, line) => sum.add(line.price.mul(line.quantity)), new Prisma.Decimal(0));
 
-    const created = await prisma.sale.create({
-      data: {
-        method: sale[3],
-        total,
-        createdAt,
-        adminId: admin?.id ?? null,
-        clientId: index % 3 === 0 ? (someClient?.id ?? null) : null, // algunas, a un cliente
-        items: {
-          create: lines.map((line) => ({
-            variantId: line.id,
-            quantity: line.quantity,
-            unitPrice: line.price,
-            productName: line.productName,
-            variantName: line.variantName,
-          })),
+    await prisma.$transaction(async (tx) => {
+      const created = await tx.sale.create({
+        data: {
+          method: sale[3],
+          total,
+          createdAt,
+          ticketNumber: await nextTicketNumber(tx, "T", createdAt),
+          adminId: admin?.id ?? null,
+          clientId: index % 3 === 0 ? (someClient?.id ?? null) : null, // algunas, a un cliente
+          items: {
+            create: lines.map((line) => ({
+              variantId: line.id,
+              quantity: line.quantity,
+              unitPrice: line.price,
+              taxRate: line.taxRate,
+              productName: line.productName,
+              variantName: line.variantName,
+            })),
+          },
         },
-      },
-    });
-    await prisma.stockMovement.createMany({
-      data: lines.map((line) => ({ variantId: line.id, change: -line.quantity, reason: "SALE" as const, saleId: created.id, createdAt })),
+      });
+      await tx.stockMovement.createMany({
+        data: lines.map((line) => ({ variantId: line.id, change: -line.quantity, reason: "SALE" as const, saleId: created.id, createdAt })),
+      });
     });
   }
 
