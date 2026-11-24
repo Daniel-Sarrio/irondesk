@@ -11,6 +11,7 @@ import jwt from "jsonwebtoken";
 import { app } from "../src/app";
 import { config } from "../src/config";
 import { prisma } from "../src/prisma";
+import { resetTicketCounters } from "./ticket-counters";
 import { gymDayKey } from "../src/utils/dates";
 import { dayToDate } from "../src/utils/cash";
 
@@ -71,6 +72,7 @@ after(async () => {
   await prisma.sale.deleteMany({ where: { id: { in: sales.map((item) => item.saleId) } } });
   await prisma.product.deleteMany({ where: { id: { in: createdProducts } } });
   await prisma.client.deleteMany({ where: { id: { in: createdClients } } });
+  await resetTicketCounters(); // sin huecos en la numeración por culpa de las pruebas
   await prisma.$disconnect();
   server.close();
 });
