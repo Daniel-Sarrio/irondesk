@@ -31,7 +31,8 @@ router.get("/day", async (req, res) => {
     date,
     totals,
     movements: entries.map((entry) => ({
-      type: entry.source === "FEES" ? "FEE" : "SALE",
+      type: entry.kind, // FEE, SALE o RETURN (en negativo)
+      saleId: entry.saleId ?? null,
       id: entry.id,
       date: entry.date,
       description: entry.description,

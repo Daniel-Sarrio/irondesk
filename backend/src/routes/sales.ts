@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "../prisma";
 import { addDays, startOfDayInGym } from "../utils/dates";
-import { createSale, saleInclude, voidSale } from "../utils/sales";
+import { createReturn, createSale, saleInclude } from "../utils/sales";
 import { idParam, paymentMethod } from "../utils/validation";
 
 const router = Router();
@@ -65,10 +65,34 @@ router.post("/", async (req, res) => {
   res.status(201).json(sale);
 });
 
-// PATCH /api/sales/12/void  (anular: devuelve el stock y deja de contar en los totales)
+const reason = z.string().trim().min(3, "Explica brevemente el motivo").max(200, "Como mucho 200 caracteres");
+
+const returnSchema = z.object({
+  items: z
+    .array(
+      z.object({
+        saleItemId: z.coerce.number().int().positive(),
+        quantity: z.coerce.number().int("La cantidad tiene que ser un número entero").min(1, "La cantidad mínima es 1"),
+      }),
+    )
+    .min(1, "Elige al menos un artículo"),
+  reason,
+});
+
+// POST /api/sales/12/returns  { items: [{ saleItemId, quantity }], reason }
+// Devolver algunos artículos. Resta en la caja del día de hoy.
+router.post("/:id/returns", async (req, res) => {
+  const id = idParam.parse(req.params.id);
+  const data = returnSchema.parse(req.body);
+  res.status(201).json(await createReturn(id, data, res.locals.adminId ?? null));
+});
+
+// PATCH /api/sales/12/void  { reason }
+// Anular: devolver todo lo que quede. También resta en la caja de hoy.
 router.patch("/:id/void", async (req, res) => {
   const id = idParam.parse(req.params.id);
-  res.json(await voidSale(id));
+  const data = z.object({ reason }).parse(req.body ?? {});
+  res.json(await createReturn(id, { all: true, reason: data.reason }, res.locals.adminId ?? null));
 });
 
 export default router;

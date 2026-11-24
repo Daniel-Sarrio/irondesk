@@ -24,6 +24,12 @@ import { IconCash, IconChevronLeft, IconChevronRight, IconClock } from "@/compon
 
 const METHODS: PaymentMethod[] = ["CASH", "CARD", "TRANSFER"];
 
+const movementLabel: Record<CashDay["movements"][number]["type"], string> = {
+  FEE: "Cuota",
+  SALE: "Venta",
+  RETURN: "Devolución", // importe en negativo: se devolvió dinero
+};
+
 // Caja del día, solo lectura por ahora (el cierre de caja llegará más adelante).
 // Los totales salen del mismo cálculo que el gráfico de Pagos y el "cobrado este mes" de Hoy.
 export default function CajaPage() {
@@ -145,9 +151,9 @@ export default function CajaPage() {
                       <p className="flex justify-between gap-3">
                         <span>
                           <span className="font-medium">{formatTime(movement.date)}</span> ·{" "}
-                          {movement.type === "FEE" ? "Cuota" : "Venta"} · {methodLabel[movement.method]}
+                          {movementLabel[movement.type]} · {methodLabel[movement.method]}
                         </span>
-                        <span className="font-medium">{formatMoney(movement.amount)}</span>
+                        <span className={`font-medium ${movement.amount < 0 ? "text-rojo-tinta" : ""}`}>{formatMoney(movement.amount)}</span>
                       </p>
                       <p>{movement.description}</p>
                       {movement.client && <p className="text-sm">{clientName(movement.client)}</p>}
@@ -170,13 +176,13 @@ export default function CajaPage() {
                       {data.movements.map((movement) => (
                         <tr key={`${movement.type}-${movement.id}`} className={tr}>
                           <td className={td}>{formatTime(movement.date)}</td>
-                          <td className={td}>{movement.type === "FEE" ? "Cuota" : "Venta"}</td>
+                          <td className={td}>{movementLabel[movement.type]}</td>
                           <td className={td}>{movement.description}</td>
                           <td className={td}>
                             {movement.client ? clientName(movement.client) : <span className="text-tinta-suave">—</span>}
                           </td>
                           <td className={td}>{methodLabel[movement.method]}</td>
-                          <td className={`${td} text-right font-medium`}>{formatMoney(movement.amount)}</td>
+                          <td className={`${td} text-right font-medium ${movement.amount < 0 ? "text-rojo-tinta" : ""}`}>{formatMoney(movement.amount)}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -185,7 +191,7 @@ export default function CajaPage() {
               </>
             )}
             <p className="mt-3 text-sm text-tinta-suave">
-              Las ventas anuladas no cuentan. Los pagos pendientes aparecen el día en que se cobran.
+              Las devoluciones restan el día en que se hacen, aunque la venta sea de otro día. Los pagos pendientes aparecen el día en que se cobran.
             </p>
           </section>
         </>

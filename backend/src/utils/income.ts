@@ -74,7 +74,9 @@ export type IncomeSource = "FEES" | "PRODUCTS"; // cuotas | ventas de productos
 
 export interface IncomeEntry {
   source: IncomeSource;
-  id: number; // id del pago o de la venta
+  kind: "FEE" | "SALE" | "RETURN"; // cuota, venta o devolución (en negativo)
+  id: number; // id del pago, de la venta o de la devolución
+  saleId?: number; // en una devolución, la venta de la que viene
   date: Date;
   method: PaymentMethod;
   amount: Prisma.Decimal;
@@ -87,23 +89,33 @@ const clientFields = { select: { id: true, firstName: true, lastName: true, anon
 /**
  * Todo lo ingresado en un rango, del más antiguo al más reciente:
  * - cuotas: pagos cobrados (PAID), por la fecha de cobro (paidAt);
- * - productos: ventas no anuladas (ACTIVE), por la fecha de la venta.
+ * - productos: ventas, por la fecha de la venta (también las que luego se
+ *   devolvieron), y devoluciones en negativo, por la fecha de la devolución.
+ *   Así lo que se cobró un día no cambia aunque se devuelva más tarde.
  */
 export async function listIncome({ from, to }: Range): Promise<IncomeEntry[]> {
-  const [payments, sales] = await Promise.all([
+  const [payments, sales, returns] = await Promise.all([
     prisma.payment.findMany({
       where: { status: "PAID", paidAt: { gte: from, lt: to } },
       include: { client: clientFields },
     }),
     prisma.sale.findMany({
-      where: { status: "ACTIVE", createdAt: { gte: from, lt: to } },
+      where: { createdAt: { gte: from, lt: to } },
       include: { client: clientFields, items: { orderBy: { id: "asc" } } },
+    }),
+    prisma.saleReturn.findMany({
+      where: { createdAt: { gte: from, lt: to } },
+      include: {
+        items: { include: { saleItem: true }, orderBy: { id: "asc" } },
+        sale: { select: { method: true, client: clientFields } },
+      },
     }),
   ]);
 
   const entries: IncomeEntry[] = [
     ...payments.map((payment) => ({
       source: "FEES" as const,
+      kind: "FEE" as const,
       id: payment.id,
       date: payment.paidAt!, // un pago cobrado siempre tiene paidAt
       method: payment.method,
@@ -113,6 +125,7 @@ export async function listIncome({ from, to }: Range): Promise<IncomeEntry[]> {
     })),
     ...sales.map((sale) => ({
       source: "PRODUCTS" as const,
+      kind: "SALE" as const,
       id: sale.id,
       date: sale.createdAt,
       method: sale.method,
@@ -122,6 +135,19 @@ export async function listIncome({ from, to }: Range): Promise<IncomeEntry[]> {
         .map((item) => `${item.quantity} × ${displayName(item.productName, item.variantName)}`)
         .join(", "),
       client: sale.client,
+    })),
+    ...returns.map((saleReturn) => ({
+      source: "PRODUCTS" as const,
+      kind: "RETURN" as const,
+      id: saleReturn.id,
+      saleId: saleReturn.saleId,
+      date: saleReturn.createdAt,
+      method: saleReturn.sale.method, // se devuelve como se pagó
+      amount: saleReturn.amount.negated(), // resta
+      description: `Devolución de la venta nº ${saleReturn.saleId}: ${saleReturn.items
+        .map((item) => `${item.quantity} × ${displayName(item.saleItem.productName, item.saleItem.variantName)}`)
+        .join(", ")}`,
+      client: saleReturn.sale.client,
     })),
   ];
 
@@ -192,7 +218,7 @@ export interface Income {
 export interface MonthlyIncome {
   month: string; // "2026-11"
   total: number; // euros, con 2 decimales como mucho
-  count: number; // nº de cobros
+  count: number; // nº de cobros y ventas (las devoluciones no cuentan aquí)
 }
 
 export interface MonthlyIncomeBySource extends MonthlyIncome {
@@ -213,7 +239,7 @@ export function sumByMonth(incomes: Income[], months: string[]): MonthlyIncome[]
     const entry = totals.get(monthKey(income.date));
     if (!entry) continue; // fuera del rango
     entry.cents += Math.round(Number(income.amount) * 100);
-    entry.count += 1;
+    if (Number(income.amount) > 0) entry.count += 1; // las devoluciones restan, pero no son un cobro
   }
 
   return months.map((month) => {

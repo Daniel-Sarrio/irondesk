@@ -10,11 +10,16 @@ export interface NewSale {
   clientId?: number | null;
 }
 
-// Lo que se devuelve de una venta: sus líneas, el cliente y quién la registró
+// Lo que se devuelve de una venta: sus líneas, el cliente, quién la registró
+// y sus devoluciones (con qué se devolvió de cada línea, cuándo, por qué y quién)
 export const saleInclude = {
   items: { orderBy: { id: "asc" } },
   client: { select: { id: true, firstName: true, lastName: true, memberNumber: true, anonymizedAt: true } },
   admin: { select: { id: true, name: true } },
+  returns: {
+    orderBy: { id: "asc" },
+    include: { items: true, admin: { select: { id: true, name: true } } },
+  },
 } as const;
 
 /**
@@ -96,32 +101,97 @@ export async function createSale(input: NewSale, adminId: number | null) {
   });
 }
 
+export interface NewReturn {
+  // Qué se devuelve: unas líneas con su cantidad, o todo lo que quede (anular)
+  items?: { saleItemId: number; quantity: number }[];
+  all?: boolean;
+  reason: string;
+}
+
 /**
- * Anula una venta: deja de contar en la caja y en los ingresos, y el stock
- * vuelve (con un movimiento VOID por línea). La venta se conserva, tachada.
- * El cambio de estado lleva la condición "status: ACTIVE" dentro del where:
- * aunque lleguen dos clics a la vez, solo uno la anula y devuelve el stock.
+ * Devuelve artículos de una venta (todos o algunos).
+ * - El dinero se devuelve con la misma forma de pago de la venta y resta en
+ *   la caja del día de la devolución, no en la del día de la venta: así los
+ *   días pasados (y su cierre de caja) no cambian.
+ * - Las unidades vuelven al stock con un movimiento RETURN.
+ * - No se puede devolver más de lo que se vendió menos lo ya devuelto.
+ * - Si ya no queda nada por devolver, la venta pasa a VOIDED (anulada).
  */
-export async function voidSale(id: number) {
+export async function createReturn(saleId: number, input: NewReturn, adminId: number | null) {
   return prisma.$transaction(async (tx) => {
-    const sale = await tx.sale.findUniqueOrThrow({ where: { id }, include: { items: true } });
+    // Bloquea la venta hasta que termine la transacción: si llegan dos
+    // devoluciones a la vez, la segunda espera y ya ve lo que devolvió la primera.
+    await tx.$executeRaw`SELECT "id" FROM "Sale" WHERE "id" = ${saleId} FOR UPDATE`;
 
-    const { count } = await tx.sale.updateMany({
-      where: { id, status: "ACTIVE" },
-      data: { status: "VOIDED", voidedAt: new Date() },
+    const sale = await tx.sale.findUniqueOrThrow({
+      where: { id: saleId },
+      include: { items: { include: { returns: true } } },
     });
-    if (count === 0) throw new HttpError(409, "Esta venta ya estaba anulada.");
 
-    for (const item of sale.items) {
+    // Unidades que aún se pueden devolver de cada línea
+    const remaining = new Map(
+      sale.items.map((item) => [item.id, item.quantity - item.returns.reduce((sum, r) => sum + r.quantity, 0)]),
+    );
+
+    // Qué se devuelve: { 12: 2 } (línea -> unidades), juntando líneas repetidas
+    const wanted = new Map<number, number>();
+    if (input.all) {
+      for (const [itemId, left] of remaining) if (left > 0) wanted.set(itemId, left);
+    } else {
+      for (const line of input.items ?? []) {
+        if (!remaining.has(line.saleItemId)) throw new HttpError(400, "Ese artículo no es de esta venta. Recarga la página.");
+        wanted.set(line.saleItemId, (wanted.get(line.saleItemId) ?? 0) + line.quantity);
+      }
+    }
+    if (wanted.size === 0) throw new HttpError(409, "No queda nada por devolver en esta venta.");
+
+    let amount = new Prisma.Decimal(0);
+    const lines = [];
+    for (const [itemId, quantity] of wanted) {
+      const item = sale.items.find((i) => i.id === itemId)!;
+      const left = remaining.get(itemId)!;
+      const name = displayName(item.productName, item.variantName);
+      if (quantity > left) {
+        throw new HttpError(409, left === 0 ? `${name} ya está devuelto.` : `De ${name} solo se pueden devolver ${left}.`);
+      }
+      const lineAmount = item.unitPrice.mul(quantity); // al precio al que se vendió
+      amount = amount.add(lineAmount);
+      lines.push({ item, quantity, lineAmount });
+    }
+
+    const created = await tx.saleReturn.create({
+      data: {
+        saleId,
+        amount,
+        reason: input.reason,
+        adminId,
+        items: { create: lines.map((line) => ({ saleItemId: line.item.id, quantity: line.quantity, amount: line.lineAmount })) },
+      },
+    });
+
+    for (const line of lines) {
       await tx.productVariant.update({
-        where: { id: item.variantId },
-        data: { stock: { increment: item.quantity } },
+        where: { id: line.item.variantId },
+        data: { stock: { increment: line.quantity } },
       });
     }
     await tx.stockMovement.createMany({
-      data: sale.items.map((item) => ({ variantId: item.variantId, change: item.quantity, reason: "VOID", saleId: id })),
+      data: lines.map((line) => ({
+        variantId: line.item.variantId,
+        change: line.quantity,
+        reason: "RETURN" as const,
+        note: input.reason,
+        saleId,
+        returnId: created.id,
+      })),
     });
 
-    return tx.sale.findUniqueOrThrow({ where: { id }, include: saleInclude });
+    // ¿Se ha devuelto ya todo? Entonces la venta queda anulada
+    const nothingLeft = [...remaining].every(([itemId, left]) => left - (wanted.get(itemId) ?? 0) === 0);
+    if (nothingLeft) {
+      await tx.sale.update({ where: { id: saleId }, data: { status: "VOIDED", voidedAt: new Date() } });
+    }
+
+    return tx.sale.findUniqueOrThrow({ where: { id: saleId }, include: saleInclude });
   });
 }

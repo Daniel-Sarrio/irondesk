@@ -9,7 +9,8 @@ import type { IncomeEntry } from "../src/utils/income";
 
 // Un ingreso de prueba: entry("FEES", "CASH", "30.00", "2026-11-05T10:00:00Z")
 function entry(source: IncomeEntry["source"], method: IncomeEntry["method"], amount: string, iso: string): IncomeEntry {
-  return { source, method, amount: new Prisma.Decimal(amount), date: new Date(iso), id: 1, description: "", client: null };
+  const kind = source === "FEES" ? "FEE" : Number(amount) < 0 ? "RETURN" : "SALE";
+  return { source, kind, method, amount: new Prisma.Decimal(amount), date: new Date(iso), id: 1, description: "", client: null };
 }
 
 describe("suma por método de pago y por origen", () => {

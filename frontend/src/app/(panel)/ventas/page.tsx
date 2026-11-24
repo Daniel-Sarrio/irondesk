@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { api } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
 import { formatDateTime, formatMoney, methodLabel } from "@/lib/format";
 import { itemName } from "@/lib/products";
+import { returnedAmount, saleState, saleStateInfo } from "@/lib/returns";
 import type { Sale } from "@/lib/types";
+import { ReturnModal } from "@/components/ReturnModal";
 import { SaleModal } from "@/components/SaleModal";
 import {
   Button,
@@ -16,7 +17,6 @@ import {
   Field,
   Input,
   Loading,
-  Modal,
   PageHeader,
   Status,
   SuccessNote,
@@ -29,11 +29,14 @@ import { IconBag, IconPlus, IconUndo } from "@/components/icons";
 
 const LIMIT = 100;
 
+// Una venta anulada se ve tachada, pero siempre con el texto "Anulada": no se fía solo del estilo
+const struckClass = "line-through decoration-tinta-suave text-tinta-suave";
+
 export default function VentasPage() {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [selling, setSelling] = useState(false);
-  const [voiding, setVoiding] = useState<Sale | null>(null);
+  const [returning, setReturning] = useState<Sale | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -42,18 +45,6 @@ export default function VentasPage() {
   if (to) query.set("to", to);
   const { data: sales, error, reload } = useApi<Sale[]>(`/sales?${query}`);
   const hasFilters = Boolean(from || to);
-
-  async function voidSale(sale: Sale) {
-    setActionError(null);
-    try {
-      await api.patch(`/sales/${sale.id}/void`);
-      setNotice(`Venta nº ${sale.id} anulada: el stock ha vuelto y ya no cuenta en la caja ni en los ingresos.`);
-      reload();
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : "Ha ocurrido un error inesperado");
-    }
-    setVoiding(null);
-  }
 
   return (
     <>
@@ -122,7 +113,7 @@ export default function VentasPage() {
           {/* En el móvil, una tarjeta por venta; desde tablet, la tabla */}
           <ul className="space-y-3 md:hidden">
             {sales.map((sale) => (
-              <SaleCard key={sale.id} sale={sale} onVoid={() => setVoiding(sale)} />
+              <SaleCard key={sale.id} sale={sale} onReturn={() => setReturning(sale)} />
             ))}
           </ul>
           <div className="hidden md:block">
@@ -142,41 +133,34 @@ export default function VentasPage() {
               </thead>
               <tbody>
                 {sales.map((sale) => {
-                  const voided = sale.status === "VOIDED";
-                  // Tachada, pero con el texto "Anulada": no se fía solo del estilo
-                  const struck = voided ? "line-through decoration-tinta-suave text-tinta-suave" : "";
+                  const state = saleState(sale);
+                  const struck = state === "VOIDED" ? struckClass : "";
                   return (
                     <tr key={sale.id} className={tr}>
                       <td className={`${td} whitespace-nowrap ${struck}`}>{formatDateTime(sale.createdAt)}</td>
-                      <td className={`${td} ${struck}`}>
-                        <ul>
-                          {sale.items.map((item) => (
-                            <li key={item.id}>
-                              {item.quantity} × {itemName(item.productName, item.variantName)}
-                            </li>
-                          ))}
-                        </ul>
+                      <td className={td}>
+                        <SaleItems sale={sale} />
+                        <ReturnsList sale={sale} />
                       </td>
                       <td className={`${td} ${struck}`}>
-                        {!sale.client ? (
-                          <span className="text-tinta-suave">Sin cliente</span>
-                        ) : sale.client.anonymizedAt ? (
-                          <span className="italic text-tinta-suave">Cliente eliminado (RGPD)</span>
-                        ) : (
-                          <Link href={`/clientes/${sale.client.id}`} className="font-medium hover:text-hierro hover:underline">
-                            {sale.client.lastName}, {sale.client.firstName}
-                          </Link>
-                        )}
+                        <ClientName sale={sale} />
                       </td>
                       <td className={`${td} ${struck}`}>{methodLabel[sale.method]}</td>
-                      <td className={`${td} text-right font-medium ${struck}`}>{formatMoney(sale.total)}</td>
+                      <td className={`${td} text-right font-medium`}>
+                        <span className={struck}>{formatMoney(sale.total)}</span>
+                        {state === "PARTIAL" && (
+                          <span className="block text-sm font-normal text-tinta-suave">
+                            −{formatMoney(returnedAmount(sale))} devuelto
+                          </span>
+                        )}
+                      </td>
                       <td className={td}>
-                        {voided ? <Status tone="neutral">Anulada</Status> : <Status tone="ok">Cobrada</Status>}
+                        <Status tone={saleStateInfo[state].tone}>{saleStateInfo[state].label}</Status>
                       </td>
                       <td className={`${td} text-right`}>
-                        {!voided && (
-                          <Button variant="secondary" icon={<IconUndo />} onClick={() => setVoiding(sale)}>
-                            Anular venta
+                        {state !== "VOIDED" && (
+                          <Button variant="secondary" icon={<IconUndo />} onClick={() => setReturning(sale)}>
+                            Devolver
                           </Button>
                         )}
                       </td>
@@ -201,61 +185,95 @@ export default function VentasPage() {
         />
       )}
 
-      {voiding && (
-        <Modal title="Anular venta" onClose={() => setVoiding(null)}>
-          <p>
-            Vas a anular la venta nº {voiding.id} de <strong>{formatMoney(voiding.total)}</strong> (
-            {voiding.items.map((item) => `${item.quantity} × ${itemName(item.productName, item.variantName)}`).join(", ")}).
-          </p>
-          <ul className="mt-3 list-disc space-y-1 pl-5 text-tinta-suave">
-            <li>Las unidades vuelven al stock.</li>
-            <li>El importe se resta de la caja de ese día y de los ingresos del mes.</li>
-            <li>La venta seguirá en el historial, tachada y marcada como anulada.</li>
-          </ul>
-          <div className="mt-5 flex flex-wrap justify-end gap-2">
-            <Button variant="secondary" onClick={() => setVoiding(null)}>
-              Cancelar
-            </Button>
-            <Button variant="danger" icon={<IconUndo />} onClick={() => voidSale(voiding)}>
-              Anular venta
-            </Button>
-          </div>
-        </Modal>
+      {returning && (
+        <ReturnModal
+          sale={returning}
+          onClose={() => setReturning(null)}
+          onDone={(message) => {
+            setReturning(null);
+            setActionError(null);
+            setNotice(message);
+            reload();
+          }}
+        />
       )}
     </>
   );
 }
 
+function SaleItems({ sale }: { sale: Sale }) {
+  return (
+    <ul className={sale.status === "VOIDED" ? struckClass : ""}>
+      {sale.items.map((item) => (
+        <li key={item.id}>
+          {item.quantity} × {itemName(item.productName, item.variantName)}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+// Cada devolución: cuándo, cuánto, qué, por qué y quién la hizo
+function ReturnsList({ sale }: { sale: Sale }) {
+  if (sale.returns.length === 0) return null;
+  return (
+    <ul className="mt-1 space-y-0.5 text-sm text-tinta-suave">
+      {sale.returns.map((saleReturn) => {
+        const items = saleReturn.items
+          .map((line) => {
+            const item = sale.items.find((i) => i.id === line.saleItemId);
+            return item ? `${line.quantity} × ${itemName(item.productName, item.variantName)}` : null;
+          })
+          .filter(Boolean)
+          .join(", ");
+        return (
+          <li key={saleReturn.id}>
+            Devuelto {formatMoney(saleReturn.amount)} el {formatDateTime(saleReturn.createdAt)} ({items}): «{saleReturn.reason}»
+            {saleReturn.admin && ` · ${saleReturn.admin.name}`}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function ClientName({ sale }: { sale: Sale }) {
+  if (!sale.client) return <span className="text-tinta-suave">Sin cliente</span>;
+  if (sale.client.anonymizedAt) return <span className="italic text-tinta-suave">Cliente eliminado (RGPD)</span>;
+  return (
+    <Link href={`/clientes/${sale.client.id}`} className="font-medium hover:text-hierro hover:underline">
+      {sale.client.lastName}, {sale.client.firstName}
+    </Link>
+  );
+}
+
 // Una venta en el móvil: lo mismo que la fila de la tabla, en vertical
-function SaleCard({ sale, onVoid }: { sale: Sale; onVoid: () => void }) {
-  const voided = sale.status === "VOIDED";
-  const struck = voided ? "line-through decoration-tinta-suave text-tinta-suave" : "";
+function SaleCard({ sale, onReturn }: { sale: Sale; onReturn: () => void }) {
+  const state = saleState(sale);
+  const struck = state === "VOIDED" ? struckClass : "";
 
   return (
     <li className={`${card} p-4`}>
       <div className="flex items-start justify-between gap-3">
-        <p className={`text-sm ${voided ? struck : "text-tinta-suave"}`}>
+        <p className={`text-sm ${struck || "text-tinta-suave"}`}>
           {formatDateTime(sale.createdAt)} · {methodLabel[sale.method]}
         </p>
-        {voided ? <Status tone="neutral">Anulada</Status> : <Status tone="ok">Cobrada</Status>}
+        <Status tone={saleStateInfo[state].tone}>{saleStateInfo[state].label}</Status>
       </div>
-      <ul className={`mt-1 ${struck}`}>
-        {sale.items.map((item) => (
-          <li key={item.id}>
-            {item.quantity} × {itemName(item.productName, item.variantName)}
-          </li>
-        ))}
-      </ul>
+      <div className="mt-1">
+        <SaleItems sale={sale} />
+      </div>
       {sale.client && (
         <p className={`text-sm ${struck}`}>
-          {sale.client.anonymizedAt ? "Cliente eliminado (RGPD)" : `${sale.client.firstName} ${sale.client.lastName}`}
+          <ClientName sale={sale} />
         </p>
       )}
+      <ReturnsList sale={sale} />
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
         <p className={`font-display text-2xl font-semibold ${struck}`}>{formatMoney(sale.total)}</p>
-        {!voided && (
-          <Button variant="secondary" icon={<IconUndo />} onClick={onVoid}>
-            Anular venta
+        {state !== "VOIDED" && (
+          <Button variant="secondary" icon={<IconUndo />} onClick={onReturn}>
+            Devolver
           </Button>
         )}
       </div>

@@ -356,6 +356,7 @@ const reasonLabel: Record<StockReason, string> = {
   RESTOCK: "Mercancía recibida",
   ADJUSTMENT: "Recuento",
   VOID: "Venta anulada",
+  RETURN: "Devolución",
 };
 
 function StockHistory({ variant }: { variant: ProductVariant }) {

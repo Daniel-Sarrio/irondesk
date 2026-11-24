@@ -103,7 +103,7 @@ export interface Product {
   hasSales: boolean; // con ventas no se puede borrar, solo desactivar
 }
 
-export type StockReason = "SALE" | "RESTOCK" | "ADJUSTMENT" | "VOID";
+export type StockReason = "SALE" | "RESTOCK" | "ADJUSTMENT" | "VOID" | "RETURN";
 
 export interface StockMovement {
   id: number;
@@ -138,6 +138,18 @@ export interface Sale {
   items: SaleItem[];
   client: { id: number; firstName: string; lastName: string; memberNumber: number; anonymizedAt: string | null } | null;
   admin: { id: number; name: string } | null;
+  returns: SaleReturn[];
+}
+
+// Devolución de algunos artículos de una venta (o de todos: anulada)
+export interface SaleReturn {
+  id: number;
+  saleId: number;
+  amount: string; // importe devuelto, en positivo
+  reason: string;
+  createdAt: string;
+  admin: { id: number; name: string } | null;
+  items: { id: number; saleItemId: number; quantity: number; amount: string }[];
 }
 
 // ---------- Caja ----------
@@ -152,7 +164,8 @@ export interface CashDay {
   date: string; // "2026-11-12"
   totals: SourceTotals & { byMethod: Record<PaymentMethod, SourceTotals> };
   movements: {
-    type: "FEE" | "SALE";
+    type: "FEE" | "SALE" | "RETURN"; // cuota, venta o devolución (importe negativo)
+    saleId: number | null; // en una devolución, la venta de la que viene
     id: number;
     date: string;
     description: string;

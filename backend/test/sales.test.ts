@@ -170,29 +170,133 @@ describe("vender", () => {
   });
 });
 
-describe("anular una venta", () => {
-  test("devuelve el stock y los tres totales vuelven al valor anterior", async () => {
+const voidSale = (saleId: number, reason = "Error al cobrar") => call("PATCH", `/sales/${saleId}/void`, { reason });
+
+describe("anular una venta (devolver todo)", () => {
+  test("el mismo día: devuelve el stock y los tres totales vuelven al valor anterior", async () => {
     const { a } = await setup();
     const before = await totals();
     const sale = await sell([{ variantId: a, quantity: 2 }]);
 
-    const voided = await call("PATCH", `/sales/${sale.data.id}/void`);
+    const voided = await voidSale(sale.data.id);
     assert.equal(voided.status, 200);
     assert.equal(voided.data.status, "VOIDED");
     assert.equal(await stockOf(a), 3);
     assert.deepEqual(await totals(), before);
 
-    const movement = await prisma.stockMovement.findFirstOrThrow({ where: { saleId: sale.data.id, reason: "VOID" } });
+    const movement = await prisma.stockMovement.findFirstOrThrow({ where: { saleId: sale.data.id, reason: "RETURN" } });
     assert.equal(movement.change, 2);
+    assert.equal(movement.note, "Error al cobrar");
+  });
+
+  test("guarda quién y por qué", async () => {
+    const { a } = await setup();
+    const sale = await sell([{ variantId: a, quantity: 1 }]);
+    const voided = await voidSale(sale.data.id, "El cliente se ha arrepentido");
+    assert.equal(voided.data.returns.length, 1);
+    assert.equal(voided.data.returns[0].reason, "El cliente se ha arrepentido");
+    assert.ok(voided.data.returns[0].admin?.name);
+  });
+
+  test("sin motivo no se puede anular", async () => {
+    const { a } = await setup();
+    const sale = await sell([{ variantId: a, quantity: 1 }]);
+    assert.equal((await call("PATCH", `/sales/${sale.data.id}/void`, {})).status, 400);
+    assert.equal(await stockOf(a), 2);
   });
 
   test("no se puede anular dos veces", async () => {
     const { a } = await setup();
     const sale = await sell([{ variantId: a, quantity: 1 }]);
-    await call("PATCH", `/sales/${sale.data.id}/void`);
-    const again = await call("PATCH", `/sales/${sale.data.id}/void`);
+    await voidSale(sale.data.id);
+    const again = await voidSale(sale.data.id);
     assert.equal(again.status, 409);
     assert.equal(await stockOf(a), 3); // el stock no vuelve dos veces
+  });
+});
+
+describe("devoluciones parciales", () => {
+  test("devolver 1 de 2: vuelve 1 al stock y la caja de hoy baja solo ese importe", async () => {
+    const { a } = await setup();
+    const sale = await sell([{ variantId: a, quantity: 2 }]);
+    const before = await totals();
+
+    const res = await call("POST", `/sales/${sale.data.id}/returns`, {
+      items: [{ saleItemId: sale.data.items[0].id, quantity: 1 }],
+      reason: "Bote abierto",
+    });
+    assert.equal(res.status, 201);
+    assert.equal(res.data.status, "ACTIVE"); // aún queda 1 sin devolver
+    assert.equal(Number(res.data.returns[0].amount), 12.35);
+    assert.equal(await stockOf(a), 2);
+
+    const after = await totals();
+    assert.equal(round(before.cash - after.cash), 12.35);
+    assert.equal(round(before.monthly - after.monthly), 12.35);
+    assert.equal(round(before.dashboard - after.dashboard), 12.35);
+  });
+
+  test("al devolver lo último, la venta queda anulada", async () => {
+    const { a } = await setup();
+    const sale = await sell([{ variantId: a, quantity: 2 }]);
+    const line = sale.data.items[0].id;
+    await call("POST", `/sales/${sale.data.id}/returns`, { items: [{ saleItemId: line, quantity: 1 }], reason: "Primera" });
+    const second = await call("POST", `/sales/${sale.data.id}/returns`, { items: [{ saleItemId: line, quantity: 1 }], reason: "Segunda" });
+    assert.equal(second.data.status, "VOIDED");
+    assert.equal(second.data.returns.length, 2);
+  });
+
+  test("no se puede devolver más de lo que queda", async () => {
+    const { a } = await setup();
+    const sale = await sell([{ variantId: a, quantity: 2 }]);
+    const line = sale.data.items[0].id;
+    await call("POST", `/sales/${sale.data.id}/returns`, { items: [{ saleItemId: line, quantity: 1 }], reason: "Primera" });
+    const res = await call("POST", `/sales/${sale.data.id}/returns`, { items: [{ saleItemId: line, quantity: 2 }], reason: "Demasiado" });
+    assert.equal(res.status, 409);
+    assert.match(res.data.error, /solo se pueden devolver 1/);
+    assert.equal(await stockOf(a), 2);
+  });
+
+  test("dos devoluciones a la vez de la última unidad: solo una se hace", async () => {
+    const { a } = await setup();
+    const sale = await sell([{ variantId: a, quantity: 1 }]);
+    const line = sale.data.items[0].id;
+    const results = await Promise.all([
+      call("POST", `/sales/${sale.data.id}/returns`, { items: [{ saleItemId: line, quantity: 1 }], reason: "A la vez 1" }),
+      call("POST", `/sales/${sale.data.id}/returns`, { items: [{ saleItemId: line, quantity: 1 }], reason: "A la vez 2" }),
+    ]);
+    assert.deepEqual(results.map((r) => r.status).sort(), [201, 409]);
+    assert.equal(await stockOf(a), 3);
+  });
+
+  test("una línea de otra venta se rechaza", async () => {
+    const { a, b } = await setup();
+    const first = await sell([{ variantId: a, quantity: 1 }]);
+    const second = await sell([{ variantId: b, quantity: 1 }]);
+    const res = await call("POST", `/sales/${first.data.id}/returns`, {
+      items: [{ saleItemId: second.data.items[0].id, quantity: 1 }],
+      reason: "Equivocado",
+    });
+    assert.equal(res.status, 400);
+  });
+
+  test("devolver una venta de otro mes resta hoy y no cambia aquel mes", async () => {
+    const { a } = await setup();
+    // Una venta hecha hace dos meses (se crea directamente en la base de datos)
+    const sale = await sell([{ variantId: a, quantity: 1 }]);
+    const past = new Date(Date.now() - 60 * 86_400_000);
+    await prisma.sale.update({ where: { id: sale.data.id }, data: { createdAt: past } });
+
+    const monthsBefore = (await call("GET", "/payments/monthly?months=4")).data;
+    const cashBefore = await totals();
+    await voidSale(sale.data.id);
+    const monthsAfter = (await call("GET", "/payments/monthly?months=4")).data;
+    const cashAfter = await totals();
+
+    // El mes de la venta no cambia; el de hoy baja lo devuelto
+    const pastKey = monthsBefore.findIndex((m: { total: number }, i: number) => m.total !== monthsAfter[i].total);
+    assert.equal(pastKey, monthsBefore.length - 1, "solo cambia el mes en curso");
+    assert.equal(round(cashBefore.cash - cashAfter.cash), 12.35);
   });
 });
 
