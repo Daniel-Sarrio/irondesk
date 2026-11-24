@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useApi } from "@/lib/hooks";
+import { CashClosingSection } from "@/components/CashClosing";
 import { formatDayLong, formatMoney, formatTime, gymToday, methodLabel, shiftDay } from "@/lib/format";
 import type { CashDay, PaymentMethod } from "@/lib/types";
 import {
@@ -15,6 +16,7 @@ import {
   Loading,
   PageHeader,
   SectionTitle,
+  SuccessNote,
   TableWrap,
   td,
   th,
@@ -30,17 +32,25 @@ const movementLabel: Record<CashDay["movements"][number]["type"], string> = {
   RETURN: "Devolución", // importe en negativo: se devolvió dinero
 };
 
-// Caja del día, solo lectura por ahora (el cierre de caja llegará más adelante).
-// Los totales salen del mismo cálculo que el gráfico de Pagos y el "cobrado este mes" de Hoy.
+// Caja de un día: lo ingresado por forma de pago (con el mismo cálculo que el
+// gráfico de Pagos y el "cobrado este mes" de Hoy), los movimientos, el
+// efectivo del cajón y el cierre.
 export default function CajaPage() {
   const today = gymToday();
   const [day, setDay] = useState(today);
-  const { data, error } = useApi<CashDay>(`/cash/day?date=${day}`);
+  const { data, error, reload } = useApi<CashDay>(`/cash/day?date=${day}`);
+  const [notice, setNotice] = useState<string | null>(null);
   const isToday = day === today;
 
   return (
     <>
-      <PageHeader title="Caja" subtitle="Lo ingresado cada día, por forma de pago." icon={<IconCash />} />
+      <PageHeader title="Caja" subtitle="Lo ingresado cada día, el efectivo del cajón y el cierre." icon={<IconCash />} />
+
+      {notice && (
+        <div className="mb-4">
+          <SuccessNote message={notice} onClose={() => setNotice(null)} />
+        </div>
+      )}
 
       <section aria-label="Elegir día" className="mb-6 flex flex-wrap items-end gap-2">
         <Button variant="secondary" icon={<IconChevronLeft />} onClick={() => setDay(shiftDay(day, -1))}>
@@ -60,7 +70,9 @@ export default function CajaPage() {
 
       <h2 className="mb-3 font-display text-2xl font-semibold" aria-live="polite">
         {formatDayLong(day)}
-        {isToday && <span className="ml-2 text-base font-normal text-tinta-suave">(hoy, en curso)</span>}
+        {isToday && (
+          <span className="ml-2 text-base font-normal text-tinta-suave">{data?.closing ? "(hoy, caja cerrada)" : "(hoy, en curso)"}</span>
+        )}
       </h2>
 
       {error ? (
@@ -134,6 +146,15 @@ export default function CajaPage() {
               </tfoot>
             </TableWrap>
           </div>
+
+          <CashClosingSection
+            data={data}
+            isToday={isToday}
+            onChanged={(message) => {
+              setNotice(message);
+              reload();
+            }}
+          />
 
           <section className="mt-10">
             <SectionTitle icon={<IconClock />} className="mb-3">

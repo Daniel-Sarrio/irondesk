@@ -63,6 +63,7 @@ model Admin {
   closings     CashClosing[]
   sales        Sale[]
   returns      SaleReturn[]
+  cashEntries  CashEntry[]
 }
 
 // Siempre habrá una sola fila (id = 1) con los datos del gimnasio
@@ -309,15 +310,44 @@ model BodyMeasurement {
 
 // ---------- Cierre de caja ----------
 
+// Cierre de un día (en la hora del gimnasio). Es una foto de cómo estaba la
+// caja al cerrar: aunque luego cambie algo, aquí queda lo que se contó.
+// Con el día cerrado no se pueden añadir ni cambiar cobros, ventas,
+// devoluciones ni entradas/salidas de efectivo de ese día (ver utils/cash.ts).
 model CashClosing {
   id               Int      @id @default(autoincrement())
   date             DateTime @unique @db.Date // un cierre por día
-  expectedCash     Decimal  @db.Decimal(10, 2) // lo que dice la app
-  expectedCard     Decimal  @db.Decimal(10, 2)
+  openingCash      Decimal  @default(0) @db.Decimal(10, 2) // fondo de caja al empezar el día
+  cashIn           Decimal  @default(0) @db.Decimal(10, 2) // entradas de efectivo que no son ingresos
+  cashOut          Decimal  @default(0) @db.Decimal(10, 2) // salidas de efectivo (pagos, retiradas)
+  // Efectivo que debería haber en el cajón:
+  // fondo + cobrado en efectivo (ya restadas las devoluciones) + entradas - salidas
+  expectedCash     Decimal  @db.Decimal(10, 2)
+  expectedCard     Decimal  @db.Decimal(10, 2) // cobrado con tarjeta (para cuadrar con el datáfono)
   expectedTransfer Decimal  @db.Decimal(10, 2)
   countedCash      Decimal  @db.Decimal(10, 2) // lo que hay realmente en la caja
+  leftCash         Decimal  @default(0) @db.Decimal(10, 2) // lo que se deja para mañana (su fondo)
   notes            String?
   closedAt         DateTime @default(now())
   adminId          Int
   admin            Admin    @relation(fields: [adminId], references: [id])
+}
+
+enum CashEntryType {
+  IN // entra dinero: cambio, aportación...
+  OUT // sale dinero: pago a un proveedor, retirada al banco...
+}
+
+// Entrada o salida de efectivo de la caja que no es un cobro ni una venta.
+// No cuenta en los ingresos, solo en el efectivo que debe haber en el cajón.
+model CashEntry {
+  id        Int           @id @default(autoincrement())
+  type      CashEntryType
+  amount    Decimal       @db.Decimal(10, 2) // siempre positivo
+  reason    String
+  adminId   Int?
+  createdAt DateTime      @default(now())
+  admin     Admin?        @relation(fields: [adminId], references: [id])
+
+  @@index([createdAt])
 }

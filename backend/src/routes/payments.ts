@@ -4,6 +4,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "../prisma";
 import { addDays, startOfDayInGym } from "../utils/dates";
 import { lastMonthKeys, listIncome, monthsRange, sumByMonthAndSource } from "../utils/income";
+import { assertDayOpen } from "../utils/cash";
 import { clientMatches, searchWords } from "../utils/search";
 import { amount, idParam, optionalText, paymentMethod } from "../utils/validation";
 
@@ -117,6 +118,7 @@ router.post("/", async (req, res) => {
     res.status(400).json({ error: "El cliente o el registro relacionado ya no existe. Recarga la página." });
     return;
   }
+  if (data.status === "PAID") await assertDayOpen(); // un cobro cuenta en la caja de hoy
 
   const payment = await prisma.payment.create({
     data: { ...data, paidAt: data.status === "PAID" ? new Date() : null },
@@ -130,6 +132,7 @@ router.patch("/:id/pay", async (req, res) => {
   const id = idParam.parse(req.params.id);
   const { method } = z.object({ method: paymentMethod.optional() }).parse(req.body ?? {});
   await prisma.payment.findUniqueOrThrow({ where: { id } }); // 404 si no existe
+  await assertDayOpen(); // se cobra hoy: la caja de hoy tiene que estar abierta
 
   // Solo si sigue pendiente. Con el estado dentro del "where", la comprobación
   // y el cambio son una sola operación: aunque lleguen dos clics a la vez,
@@ -158,6 +161,8 @@ router.patch("/:id/unpay", async (req, res) => {
     res.status(409).json({ error: "Los datos de este cliente se han borrado: su cobro ya no se puede deshacer." });
     return;
   }
+  // Deshacer el cobro lo quitaría de la caja del día en que se cobró
+  if (existing.paidAt) await assertDayOpen(existing.paidAt);
 
   // Un pago pendiente de un plan siempre vale el precio actual del plan
   // (ver PUT /api/plans/:id), así que al volver a pendiente se actualiza también.
@@ -189,6 +194,8 @@ router.delete("/:id", async (req, res) => {
     res.status(409).json({ error: "El pago de un plan no se puede borrar. Si no ha pagado, usa «Deshacer cobro»." });
     return;
   }
+  // Un pago cobrado de un día cerrado no se puede borrar: cambiaría esa caja
+  if (payment.paidAt) await assertDayOpen(payment.paidAt);
 
   await prisma.payment.delete({ where: { id } });
   res.status(204).end();

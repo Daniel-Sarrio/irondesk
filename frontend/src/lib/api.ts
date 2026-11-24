@@ -10,11 +10,13 @@ export interface FieldError {
 export class ApiError extends Error {
   status: number;
   details: FieldError[];
+  code?: string; // algunos errores llevan un código: "DAY_CLOSED" = la caja de ese día está cerrada
 
-  constructor(message: string, status: number, details: FieldError[] = []) {
+  constructor(message: string, status: number, details: FieldError[] = [], code?: string) {
     super(message);
     this.status = status;
     this.details = details;
+    this.code = code;
   }
 }
 
@@ -44,7 +46,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 
   const data = await res.json().catch(() => null);
   if (!res.ok) {
-    throw new ApiError(data?.error ?? "Ha ocurrido un error inesperado", res.status, data?.details ?? []);
+    throw new ApiError(data?.error ?? "Ha ocurrido un error inesperado", res.status, data?.details ?? [], data?.code);
   }
   return data as T;
 }

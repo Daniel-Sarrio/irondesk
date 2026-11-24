@@ -173,6 +173,37 @@ export interface CashDay {
     method: PaymentMethod;
     amount: number;
   }[];
+  // Entradas y salidas de efectivo que no son ingresos (cambio, pago a un proveedor...)
+  cashEntries: CashEntry[];
+  // Efectivo del cajón. Si el día está cerrado, el fondo es el que se usó al cerrar.
+  cash: { openingCash: number; cashIncome: number; cashIn: number; cashOut: number; expectedCash: number };
+  closing: CashClosing | null;
+}
+
+export interface CashEntry {
+  id: number;
+  type: "IN" | "OUT";
+  amount: string; // siempre positivo
+  reason: string;
+  createdAt: string;
+  admin: { id: number; name: string } | null;
+}
+
+// Foto de la caja en el momento de cerrarla (importes como texto: "85.00")
+export interface CashClosing {
+  id: number;
+  date: string;
+  openingCash: string;
+  cashIn: string;
+  cashOut: string;
+  expectedCash: string;
+  expectedCard: string;
+  expectedTransfer: string;
+  countedCash: string;
+  leftCash: string;
+  notes: string | null;
+  closedAt: string;
+  admin: { id: number; name: string } | null;
 }
 
 export interface Client {

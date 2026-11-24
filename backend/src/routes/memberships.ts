@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../prisma";
+import { assertDayOpen } from "../utils/cash";
 import { toDateOnly } from "../utils/dates";
 import { calculateMembershipDates } from "../utils/memberships";
 import { idParam, optionalDate, paymentMethod } from "../utils/validation";
@@ -43,6 +44,9 @@ router.post("/", async (req, res) => {
 
   // Todo o nada: si falla algo, no se guarda ni la membresía ni el pago
   const membership = await prisma.$transaction(async (tx) => {
+    // Un cobro cuenta en la caja de hoy: tiene que estar abierta
+    if (payment?.status === "PAID") await assertDayOpen(new Date(), tx);
+
     // Si el cliente estaba de baja, al contratar un plan vuelve a estar activo
     // (y si el cliente no existe o se borró por RGPD, esto lanza el error 404)
     await tx.client.update({ where: { id: clientId, anonymizedAt: null }, data: { status: "ACTIVE" } });
@@ -89,6 +93,7 @@ router.post("/:id/payment", async (req, res) => {
     res.status(409).json({ error: "Este plan ya tiene su pago registrado." });
     return;
   }
+  if (status === "PAID") await assertDayOpen();
 
   const payment = await prisma.payment.create({
     data: {

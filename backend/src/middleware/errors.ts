@@ -9,10 +9,12 @@ import { ZodError } from "zod";
 // deshace todo y el error llega aquí.
 export class HttpError extends Error {
   status: number;
+  code?: string; // opcional, para que la pantalla distinga un error concreto ("DAY_CLOSED")
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, code?: string) {
     super(message);
     this.status = status;
+    this.code = code;
   }
 }
 
@@ -33,7 +35,7 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
   }
 
   if (err instanceof HttpError) {
-    res.status(err.status).json({ error: err.message });
+    res.status(err.status).json({ error: err.message, ...(err.code && { code: err.code }) });
     return;
   }
 

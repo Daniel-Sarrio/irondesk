@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import type { PaymentMethod } from "@prisma/client";
 import { prisma } from "../prisma";
 import { HttpError } from "../middleware/errors";
+import { assertDayOpen } from "./cash";
 import { displayName } from "./products";
 
 export interface NewSale {
@@ -40,6 +41,7 @@ export async function createSale(input: NewSale, adminId: number | null) {
   }
 
   return prisma.$transaction(async (tx) => {
+    await assertDayOpen(new Date(), tx); // con la caja de hoy cerrada no se vende
     const variants = await tx.productVariant.findMany({
       where: { id: { in: [...quantities.keys()] } },
       include: { product: true },
@@ -119,6 +121,7 @@ export interface NewReturn {
  */
 export async function createReturn(saleId: number, input: NewReturn, adminId: number | null) {
   return prisma.$transaction(async (tx) => {
+    await assertDayOpen(new Date(), tx); // con la caja de hoy cerrada no se devuelve nada
     // Bloquea la venta hasta que termine la transacción: si llegan dos
     // devoluciones a la vez, la segunda espera y ya ve lo que devolvió la primera.
     await tx.$executeRaw`SELECT "id" FROM "Sale" WHERE "id" = ${saleId} FOR UPDATE`;

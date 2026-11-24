@@ -74,7 +74,9 @@ export function SaleModal({
       const items = sale.items.map((item) => `${item.quantity} × ${itemName(item.productName, item.variantName)}`).join(", ");
       onSold(`Venta registrada: ${items}, ${formatMoney(sale.total)}.`);
     } catch (err) {
-      if (err instanceof ApiError && err.status === 409) {
+      if (err instanceof ApiError && err.code === "DAY_CLOSED") {
+        setError(err.message); // la caja de hoy está cerrada: no es un problema de stock
+      } else if (err instanceof ApiError && err.status === 409) {
         // Otra venta se ha llevado el stock mientras tanto: se recargan las cantidades
         setError(`${err.message} Hemos actualizado las cantidades disponibles: revisa la venta.`);
         reload();
