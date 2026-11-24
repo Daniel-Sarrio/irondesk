@@ -92,6 +92,7 @@ export interface Product {
   description: string | null;
   category: string | null;
   image: string | null; // nombre del archivo
+  taxRate: number; // IVA en %: 21, 10, 4 o 0 (los precios ya lo incluyen)
   active: boolean;
   createdAt: string;
   variants: ProductVariant[];
@@ -125,6 +126,7 @@ export interface SaleItem {
   variantName: string | null;
   quantity: number;
   unitPrice: string;
+  taxRate: number; // IVA en el momento de la venta
 }
 
 export interface Sale {
@@ -133,6 +135,7 @@ export interface Sale {
   total: string;
   method: PaymentMethod;
   status: SaleStatus;
+  ticketNumber: string; // "T2026-000123"
   voidedAt: string | null;
   createdAt: string;
   items: SaleItem[];
@@ -146,6 +149,7 @@ export interface SaleReturn {
   id: number;
   saleId: number;
   amount: string; // importe devuelto, en positivo
+  ticketNumber: string; // ticket rectificativo: "R2026-000001"
   reason: string;
   createdAt: string;
   admin: { id: number; name: string } | null;
@@ -262,4 +266,32 @@ export interface DashboardData {
     minStock: number;
     state: StockState;
   }[];
+}
+
+// ---------- Datos del gimnasio y tickets ----------
+
+export interface GymSettings {
+  name: string; // nombre comercial
+  legalName: string | null; // razón social o nombre del titular
+  taxId: string | null; // NIF o CIF
+  address: string | null;
+  phone: string | null;
+  email: string | null;
+}
+
+// Ticket de una venta (factura simplificada) o de una devolución (rectificativo)
+export interface Ticket {
+  kind: "SALE" | "RETURN";
+  saleId: number;
+  number: string;
+  date: string;
+  gym: { name: string; legalName: string | null; taxId: string | null; address: string | null; phone: string | null };
+  method: PaymentMethod;
+  client: string | null;
+  items: { name: string; quantity: number; unitPrice: number; taxRate: number; total: number }[];
+  total: number; // en una devolución, el importe devuelto (en positivo)
+  taxes: { rate: number; base: number; tax: number; total: number }[];
+  returns?: { id: number; ticketNumber: string }[]; // venta: sus tickets rectificativos
+  rectifies?: { number: string; date: string }; // devolución: el ticket que corrige
+  reason?: string; // devolución: el motivo
 }

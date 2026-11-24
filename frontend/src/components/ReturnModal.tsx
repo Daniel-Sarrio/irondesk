@@ -22,7 +22,7 @@ export function ReturnModal({
 }: {
   sale: Sale;
   onClose: () => void;
-  onDone: (message: string) => void;
+  onDone: (message: string, returnId: number) => void;
 }) {
   // Unidades a devolver de cada línea; empieza en 0
   const [quantities, setQuantities] = useState<Record<number, number>>({});
@@ -46,14 +46,15 @@ export function ReturnModal({
     setError(null);
     setReasonError(undefined);
     try {
-      await api.post(`/sales/${sale.id}/returns`, {
+      const updated = await api.post<Sale>(`/sales/${sale.id}/returns`, {
         items: chosen.map((line) => ({ saleItemId: line.item.id, quantity: line.chosen })),
         reason,
       });
       onDone(
         returnsEverything
-          ? `Venta nº ${sale.id} anulada: se devuelven ${formatMoney(amount)} (${methodLabel[sale.method].toLowerCase()}) y el stock ha vuelto.`
+          ? `Venta ${sale.ticketNumber} anulada: se devuelven ${formatMoney(amount)} (${methodLabel[sale.method].toLowerCase()}) y el stock ha vuelto.`
           : `Devolución registrada: ${formatMoney(amount)} (${methodLabel[sale.method].toLowerCase()}). El stock ha vuelto.`,
+        updated.returns[updated.returns.length - 1].id, // la devolución recién creada (para su ticket)
       );
     } catch (err) {
       if (err instanceof ApiError && err.details.some((d) => d.field === "reason")) {
@@ -66,7 +67,7 @@ export function ReturnModal({
   }
 
   return (
-    <Modal title={`Devolver artículos de la venta nº ${sale.id}`} onClose={onClose} wide>
+    <Modal title={`Devolver artículos de la venta ${sale.ticketNumber}`} onClose={onClose} wide>
       <form onSubmit={onSubmit} className="space-y-4">
         <p className="text-tinta-suave">
           Vendida el {formatDateTime(sale.createdAt)} · {methodLabel[sale.method]} · {formatMoney(sale.total)}

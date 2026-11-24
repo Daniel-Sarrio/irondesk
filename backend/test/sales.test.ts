@@ -300,6 +300,74 @@ describe("devoluciones parciales", () => {
   });
 });
 
+describe("tickets", () => {
+  test("cada venta tiene su número, correlativo y sin repetir aunque lleguen a la vez", async () => {
+    const { a } = await setup();
+    const results = await Promise.all([sell([{ variantId: a, quantity: 1 }]), sell([{ variantId: a, quantity: 1 }])]);
+    const numbers = results.map((r) => r.data.ticketNumber as string).sort();
+    assert.match(numbers[0], /^T\d{4}-\d{6}$/);
+    assert.equal(Number(numbers[1].slice(-6)) - Number(numbers[0].slice(-6)), 1);
+  });
+
+  test("el ticket desglosa el IVA del producto (copiado al vender)", async () => {
+    const { data } = await call("POST", "/products", {
+      name: "Producto de prueba",
+      taxRate: 10,
+      variants: [{ price: 12.35, stock: 5 }],
+    });
+    createdProducts.push(data.id);
+    const sale = await sell([{ variantId: data.variants[0].id, quantity: 2 }]);
+
+    // Cambiar luego el IVA del producto no cambia el ticket de una venta hecha
+    await call("PUT", `/products/${data.id}`, { name: "Producto de prueba", taxRate: 21 });
+
+    const ticket = (await call("GET", `/sales/${sale.data.id}/ticket`)).data;
+    assert.equal(ticket.number, sale.data.ticketNumber);
+    assert.equal(ticket.total, 24.7);
+    assert.deepEqual(ticket.taxes, [{ rate: 10, base: 22.45, tax: 2.25, total: 24.7 }]);
+    assert.deepEqual(ticket.items[0], { name: "Producto de prueba", quantity: 2, unitPrice: 12.35, taxRate: 10, total: 24.7 });
+  });
+
+  test("una devolución tiene su ticket rectificativo, que dice a qué ticket corrige", async () => {
+    const { a } = await setup();
+    const sale = await sell([{ variantId: a, quantity: 2 }]);
+    const returned = await call("POST", `/sales/${sale.data.id}/returns`, {
+      items: [{ saleItemId: sale.data.items[0].id, quantity: 1 }],
+      reason: "Bote abierto",
+    });
+    const returnId = returned.data.returns[0].id;
+    assert.match(returned.data.returns[0].ticketNumber, /^R\d{4}-\d{6}$/);
+
+    const ticket = (await call("GET", `/sales/returns/${returnId}/ticket`)).data;
+    assert.equal(ticket.kind, "RETURN");
+    assert.equal(ticket.rectifies.number, sale.data.ticketNumber);
+    assert.equal(ticket.reason, "Bote abierto");
+    assert.equal(ticket.total, 12.35);
+  });
+
+  test("un IVA que no existe se rechaza", async () => {
+    const res = await call("POST", "/products", { name: "Producto de prueba", taxRate: 15, variants: [{ price: 1 }] });
+    assert.equal(res.status, 400);
+  });
+});
+
+describe("datos del gimnasio", () => {
+  test("el NIF se guarda en mayúsculas y sin espacios; uno mal escrito se rechaza", async () => {
+    const before = (await call("GET", "/settings")).data;
+    try {
+      const bad = await call("PUT", "/settings", { name: before.name, taxId: "123" });
+      assert.equal(bad.status, 400);
+      const good = await call("PUT", "/settings", { ...before, taxId: "b-1234 5678" });
+      assert.equal(good.status, 200);
+      assert.equal(good.data.taxId, "B12345678");
+    } finally {
+      // Deja los datos como estaban
+      const { id: _id, currency: _currency, ...original } = before;
+      await call("PUT", "/settings", original);
+    }
+  });
+});
+
 describe("borrar productos", () => {
   test("un producto con ventas no se borra: hay que desactivarlo", async () => {
     const { productId, a } = await setup();

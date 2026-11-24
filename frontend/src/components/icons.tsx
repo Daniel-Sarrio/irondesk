@@ -135,6 +135,28 @@ export const IconPlus = (props: IconProps) => (
   </Icon>
 );
 
+export const IconSettings = (props: IconProps) => (
+  <Icon {...props}>
+    <circle cx="12" cy="12" r="3" />
+    <path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8" />
+  </Icon>
+);
+
+export const IconReceipt = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" />
+    <path d="M9 8h6M9 12h6M9 16h3" />
+  </Icon>
+);
+
+export const IconPrinter = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M7 9V3h10v6" />
+    <rect x="3" y="9" width="18" height="8" rx="2" />
+    <path d="M7 14h10v7H7z" />
+  </Icon>
+);
+
 export const IconDownload = (props: IconProps) => (
   <Icon {...props}>
     <path d="M12 4v11M7 10.5l5 5 5-5" />

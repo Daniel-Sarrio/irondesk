@@ -203,7 +203,7 @@ export function ErrorNote({ message }: { message: string }) {
 
 // Aviso de que algo ha salido bien ("Venta registrada: ..."). Los lectores de
 // pantalla lo leen al aparecer (role="status").
-export function SuccessNote({ message, onClose }: { message: string; onClose?: () => void }) {
+export function SuccessNote({ message, onClose, action }: { message: string; onClose?: () => void; action?: ReactNode }) {
   return (
     <div
       role="status"
@@ -211,6 +211,7 @@ export function SuccessNote({ message, onClose }: { message: string; onClose?: (
     >
       <IconCheck className="mt-0.5 size-5" />
       <p className="flex-1 font-medium">{message}</p>
+      {action}
       {onClose && (
         <button
           type="button"

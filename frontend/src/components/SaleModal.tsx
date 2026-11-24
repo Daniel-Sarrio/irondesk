@@ -34,7 +34,7 @@ export function SaleModal({
 }: {
   initialVariantId?: number;
   onClose: () => void;
-  onSold: (message: string) => void;
+  onSold: (message: string, sale: Sale) => void; // con la venta, para enlazar su ticket
 }) {
   // Se piden los productos al abrir, para ver el stock al día
   const { data: products, error: loadError, reload } = useApi<Product[]>("/products");
@@ -72,7 +72,7 @@ export function SaleModal({
     try {
       const sale = await api.post<Sale>("/sales", { items: lines, method, clientId: client?.id ?? null });
       const items = sale.items.map((item) => `${item.quantity} × ${itemName(item.productName, item.variantName)}`).join(", ");
-      onSold(`Venta registrada: ${items}, ${formatMoney(sale.total)}.`);
+      onSold(`Venta registrada (ticket ${sale.ticketNumber}): ${items}, ${formatMoney(sale.total)}.`, sale);
     } catch (err) {
       if (err instanceof ApiError && err.code === "DAY_CLOSED") {
         setError(err.message); // la caja de hoy está cerrada: no es un problema de stock

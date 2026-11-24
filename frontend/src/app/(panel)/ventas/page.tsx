@@ -11,6 +11,7 @@ import { ReturnModal } from "@/components/ReturnModal";
 import { SaleModal } from "@/components/SaleModal";
 import {
   Button,
+  buttonClass,
   card,
   EmptyState,
   ErrorNote,
@@ -25,7 +26,7 @@ import {
   th,
   tr,
 } from "@/components/ui";
-import { IconBag, IconPlus, IconUndo } from "@/components/icons";
+import { IconBag, IconPlus, IconPrinter, IconReceipt, IconUndo } from "@/components/icons";
 
 const LIMIT = 100;
 
@@ -38,7 +39,14 @@ export default function VentasPage() {
   const [selling, setSelling] = useState(false);
   const [returning, setReturning] = useState<Sale | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [noticeTicket, setNoticeTicket] = useState<string | null>(null); // ticket de lo que se acaba de hacer
   const [actionError, setActionError] = useState<string | null>(null);
+
+  function showNotice(message: string, ticketPath: string | null = null) {
+    setNotice(message);
+    setNoticeTicket(ticketPath);
+    setActionError(null);
+  }
 
   const query = new URLSearchParams({ limit: String(LIMIT) });
   if (from) query.set("from", from);
@@ -85,7 +93,20 @@ export default function VentasPage() {
       </section>
 
       <div className="mb-4 space-y-3 empty:hidden">
-        {notice && <SuccessNote message={notice} onClose={() => setNotice(null)} />}
+        {notice && (
+          <SuccessNote
+            message={notice}
+            onClose={() => setNotice(null)}
+            action={
+              noticeTicket && (
+                <Link href={noticeTicket} className="inline-flex items-center gap-1.5 whitespace-nowrap font-medium underline">
+                  <IconPrinter className="size-4" />
+                  Imprimir ticket
+                </Link>
+              )
+            }
+          />
+        )}
         {actionError && <ErrorNote message={actionError} />}
       </div>
 
@@ -138,7 +159,10 @@ export default function VentasPage() {
                   return (
                     <Fragment key={sale.id}>
                       <tr className={tr}>
-                        <td className={`${td} whitespace-nowrap ${struck}`}>{formatDateTime(sale.createdAt)}</td>
+                        <td className={`${td} whitespace-nowrap`}>
+                          <span className={struck}>{formatDateTime(sale.createdAt)}</span>
+                          <span className="block text-sm text-tinta-suave">{sale.ticketNumber}</span>
+                        </td>
                         <td className={td}>
                           <SaleItems sale={sale} />
                         </td>
@@ -158,11 +182,17 @@ export default function VentasPage() {
                           <Status tone={saleStateInfo[state].tone}>{saleStateInfo[state].label}</Status>
                         </td>
                         <td className={`${td} text-right`}>
-                          {state !== "VOIDED" && (
-                            <Button variant="secondary" icon={<IconUndo />} onClick={() => setReturning(sale)}>
-                              Devolver
-                            </Button>
-                          )}
+                          <div className="flex justify-end gap-2">
+                            <Link href={`/tickets/venta/${sale.id}`} className={buttonClass("secondary")}>
+                              <IconReceipt />
+                              Ticket
+                            </Link>
+                            {state !== "VOIDED" && (
+                              <Button variant="secondary" icon={<IconUndo />} onClick={() => setReturning(sale)}>
+                                Devolver
+                              </Button>
+                            )}
+                          </div>
                         </td>
                       </tr>
                       {/* Las devoluciones, en una fila propia debajo de la venta */}
@@ -185,10 +215,9 @@ export default function VentasPage() {
       {selling && (
         <SaleModal
           onClose={() => setSelling(false)}
-          onSold={(message) => {
+          onSold={(message, sale) => {
             setSelling(false);
-            setActionError(null);
-            setNotice(message);
+            showNotice(message, `/tickets/venta/${sale.id}`);
             reload();
           }}
         />
@@ -198,10 +227,9 @@ export default function VentasPage() {
         <ReturnModal
           sale={returning}
           onClose={() => setReturning(null)}
-          onDone={(message) => {
+          onDone={(message, returnId) => {
             setReturning(null);
-            setActionError(null);
-            setNotice(message);
+            showNotice(message, `/tickets/devolucion/${returnId}`);
             reload();
           }}
         />
@@ -238,7 +266,10 @@ function ReturnsList({ sale }: { sale: Sale }) {
         return (
           <li key={saleReturn.id}>
             Devuelto {formatMoney(saleReturn.amount)} el {formatDateTime(saleReturn.createdAt)} ({items}): «{saleReturn.reason}»
-            {saleReturn.admin && ` · ${saleReturn.admin.name}`}
+            {saleReturn.admin && ` · ${saleReturn.admin.name}`} ·{" "}
+            <Link href={`/tickets/devolucion/${saleReturn.id}`} className="text-hierro underline underline-offset-2">
+              Ticket {saleReturn.ticketNumber}
+            </Link>
           </li>
         );
       })}
@@ -265,7 +296,7 @@ function SaleCard({ sale, onReturn }: { sale: Sale; onReturn: () => void }) {
     <li className={`${card} p-4`}>
       <div className="flex items-start justify-between gap-3">
         <p className={`text-sm ${struck || "text-tinta-suave"}`}>
-          {formatDateTime(sale.createdAt)} · {methodLabel[sale.method]}
+          {formatDateTime(sale.createdAt)} · {methodLabel[sale.method]} · {sale.ticketNumber}
         </p>
         <Status tone={saleStateInfo[state].tone}>{saleStateInfo[state].label}</Status>
       </div>
@@ -280,11 +311,17 @@ function SaleCard({ sale, onReturn }: { sale: Sale; onReturn: () => void }) {
       <ReturnsList sale={sale} />
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
         <p className={`font-display text-2xl font-semibold ${struck}`}>{formatMoney(sale.total)}</p>
-        {state !== "VOIDED" && (
-          <Button variant="secondary" icon={<IconUndo />} onClick={onReturn}>
-            Devolver
-          </Button>
-        )}
+        <div className="flex flex-wrap gap-2">
+          <Link href={`/tickets/venta/${sale.id}`} className={buttonClass("secondary")}>
+            <IconReceipt />
+            Ticket
+          </Link>
+          {state !== "VOIDED" && (
+            <Button variant="secondary" icon={<IconUndo />} onClick={onReturn}>
+              Devolver
+            </Button>
+          )}
+        </div>
       </div>
     </li>
   );

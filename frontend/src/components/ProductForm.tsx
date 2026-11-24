@@ -5,7 +5,7 @@ import type { FormEvent } from "react";
 import { api, ApiError } from "@/lib/api";
 import { imageUrl } from "@/lib/products";
 import type { Product } from "@/lib/types";
-import { Button, Choice, ErrorNote, Field, Input, Textarea } from "./ui";
+import { Button, Choice, ErrorNote, Field, Input, Select, Textarea } from "./ui";
 import { ImagePicker, saveImageChange } from "./ProductImage";
 import { IconPlus, IconTrash } from "./icons";
 
@@ -17,6 +17,9 @@ interface VariantRow {
   minStock: string;
   file: File | null;
 }
+
+// IVA que se puede elegir (el mismo que acepta el backend)
+const TAX_RATES = [21, 10, 4, 0];
 
 let nextKey = 1;
 const emptyRow = (): VariantRow => ({ key: nextKey++, name: "", price: "", stock: "0", minStock: "0", file: null });
@@ -44,6 +47,7 @@ export function ProductForm({
     description: product?.description ?? "",
     category: product?.category ?? "",
     active: product?.active ?? true,
+    taxRate: product?.taxRate ?? 21,
   });
   const [image, setImage] = useState<File | null>(null);
   const [imageRemoved, setImageRemoved] = useState(false);
@@ -132,6 +136,19 @@ export function ProductForm({
             <option key={category} value={category} />
           ))}
         </datalist>
+      </Field>
+      <Field
+        label="IVA"
+        hint="Los precios ya lo incluyen. Consulta con tu gestoría el tipo de cada producto."
+        error={fieldErrors.taxRate}
+      >
+        <Select value={form.taxRate} onChange={(e) => set("taxRate", Number(e.target.value))}>
+          {TAX_RATES.map((rate) => (
+            <option key={rate} value={rate}>
+              {rate} %
+            </option>
+          ))}
+        </Select>
       </Field>
       <Field label="Descripción (opcional)" error={fieldErrors.description}>
         <Textarea rows={2} value={form.description} onChange={(e) => set("description", e.target.value)} />

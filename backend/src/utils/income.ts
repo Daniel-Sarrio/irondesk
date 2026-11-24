@@ -107,7 +107,7 @@ export async function listIncome({ from, to }: Range): Promise<IncomeEntry[]> {
       where: { createdAt: { gte: from, lt: to } },
       include: {
         items: { include: { saleItem: true }, orderBy: { id: "asc" } },
-        sale: { select: { method: true, client: clientFields } },
+        sale: { select: { method: true, ticketNumber: true, client: clientFields } },
       },
     }),
   ]);
@@ -130,10 +130,10 @@ export async function listIncome({ from, to }: Range): Promise<IncomeEntry[]> {
       date: sale.createdAt,
       method: sale.method,
       amount: sale.total,
-      // "2 × Creatina 1 kg, 1 × Shaker"
-      description: sale.items
+      // "T2026-000012: 2 × Creatina 1 kg, 1 × Shaker"
+      description: `${sale.ticketNumber}: ${sale.items
         .map((item) => `${item.quantity} × ${displayName(item.productName, item.variantName)}`)
-        .join(", "),
+        .join(", ")}`,
       client: sale.client,
     })),
     ...returns.map((saleReturn) => ({
@@ -144,7 +144,7 @@ export async function listIncome({ from, to }: Range): Promise<IncomeEntry[]> {
       date: saleReturn.createdAt,
       method: saleReturn.sale.method, // se devuelve como se pagó
       amount: saleReturn.amount.negated(), // resta
-      description: `Devolución de la venta nº ${saleReturn.saleId}: ${saleReturn.items
+      description: `Devolución ${saleReturn.ticketNumber} de la venta ${saleReturn.sale.ticketNumber}: ${saleReturn.items
         .map((item) => `${item.quantity} × ${displayName(item.saleItem.productName, item.saleItem.variantName)}`)
         .join(", ")}`,
       client: saleReturn.sale.client,

@@ -4,6 +4,7 @@ import { prisma } from "../prisma";
 import { HttpError } from "../middleware/errors";
 import { assertDayOpen } from "./cash";
 import { displayName } from "./products";
+import { nextTicketNumber } from "./tickets";
 
 export interface NewSale {
   items: { variantId: number; quantity: number }[];
@@ -78,6 +79,7 @@ export async function createSale(input: NewSale, adminId: number | null) {
         variantId,
         quantity,
         unitPrice: variant.price,
+        taxRate: variant.product.taxRate, // copia del IVA, como el nombre y el precio
         // Copias: si mañana se renombra el producto, esta venta no cambia
         productName: variant.product.name,
         variantName: variant.name,
@@ -88,6 +90,7 @@ export async function createSale(input: NewSale, adminId: number | null) {
       data: {
         clientId: input.clientId ?? null,
         method: input.method,
+        ticketNumber: await nextTicketNumber(tx, "T"),
         total,
         adminId,
         items: { create: lines },
@@ -167,6 +170,7 @@ export async function createReturn(saleId: number, input: NewReturn, adminId: nu
         saleId,
         amount,
         reason: input.reason,
+        ticketNumber: await nextTicketNumber(tx, "R"), // ticket rectificativo
         adminId,
         items: { create: lines.map((line) => ({ saleItemId: line.item.id, quantity: line.quantity, amount: line.lineAmount })) },
       },

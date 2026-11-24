@@ -31,7 +31,7 @@ export default function PanelLayout({ children }: { children: React.ReactNode })
   return (
     <div className="flex min-h-screen flex-col lg:flex-row">
       <Sidebar admin={admin} />
-      <main className="min-w-0 flex-1 px-5 py-8 lg:px-10 lg:py-10">
+      <main className="min-w-0 flex-1 px-5 py-8 lg:px-10 lg:py-10 print:p-0">
         {/* key: al cambiar de pantalla el contenido entra con una animación suave */}
         <div key={pathname} className="mx-auto max-w-6xl animate-rise">
           {children}

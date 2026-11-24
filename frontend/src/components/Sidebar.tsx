@@ -12,6 +12,7 @@ import {
   IconLogout,
   IconPayments,
   IconPlans,
+  IconSettings,
   IconToday,
   IconUsers,
 } from "./icons";
@@ -24,6 +25,7 @@ const links = [
   { href: "/productos", label: "Productos", icon: <IconBox /> },
   { href: "/ventas", label: "Ventas", icon: <IconBag /> },
   { href: "/caja", label: "Caja", icon: <IconCash /> },
+  { href: "/ajustes", label: "Ajustes", icon: <IconSettings /> },
 ];
 
 // "Ana María López" -> "AM"
@@ -46,7 +48,7 @@ export function Sidebar({ admin }: { admin: Admin }) {
   }
 
   return (
-    <aside className="flex flex-col bg-suelo text-suelo-texto lg:sticky lg:top-0 lg:h-screen lg:w-60 lg:flex-none">
+    <aside className="flex flex-col bg-suelo print:hidden text-suelo-texto lg:sticky lg:top-0 lg:h-screen lg:w-60 lg:flex-none">
       <div className="flex items-center justify-between px-5 pb-3 pt-5 lg:pb-8 lg:pt-7">
         <Link href="/" className="group flex items-center gap-2.5 text-white">
           <span className="grid size-9 place-items-center rounded-lg bg-white/10 transition-transform duration-300 group-hover:-rotate-12">

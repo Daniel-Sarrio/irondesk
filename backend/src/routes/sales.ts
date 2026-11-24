@@ -4,6 +4,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "../prisma";
 import { addDays, startOfDayInGym } from "../utils/dates";
 import { createReturn, createSale, saleInclude } from "../utils/sales";
+import { returnTicket, saleTicket } from "../utils/tickets";
 import { idParam, paymentMethod } from "../utils/validation";
 
 const router = Router();
@@ -56,6 +57,16 @@ router.get("/", async (req, res) => {
     include: saleInclude,
   });
   res.json(sales);
+});
+
+// GET /api/sales/12/ticket  (ticket de la venta, para imprimir)
+router.get("/:id/ticket", async (req, res) => {
+  res.json(await saleTicket(idParam.parse(req.params.id)));
+});
+
+// GET /api/sales/returns/3/ticket  (ticket rectificativo de una devolución)
+router.get("/returns/:id/ticket", async (req, res) => {
+  res.json(await returnTicket(idParam.parse(req.params.id)));
 });
 
 // POST /api/sales  { items: [{ variantId, quantity }], method, clientId? }

@@ -2,6 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../prisma";
 import { sameName, withSummary, withVariants } from "../utils/products";
+import { TAX_RATES } from "../utils/tickets";
 import { imageUpload, removeProductImage, saveProductImage } from "../utils/uploads";
 import { idParam, optionalText, price, units } from "../utils/validation";
 
@@ -12,6 +13,11 @@ const productSchema = z.object({
   description: optionalText,
   category: optionalText, // texto libre; el formulario sugiere las ya usadas
   active: z.boolean().optional(),
+  // IVA en %. Si no se envía: al crear, 21 %; al editar, no cambia
+  taxRate: z.coerce
+    .number()
+    .refine((rate) => TAX_RATES.includes(rate), "El IVA tiene que ser 21, 10, 4 o 0 %")
+    .optional(),
 });
 
 const newVariantSchema = z.object({
