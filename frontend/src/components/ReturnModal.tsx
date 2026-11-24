@@ -107,7 +107,7 @@ export function ReturnModal({
                       }}
                       className="h-10 w-20 text-center"
                     />
-                    <span className="text-sm text-tinta-suave">de {left}</span>
+                    <span className="whitespace-nowrap text-sm text-tinta-suave">de {left}</span>
                   </label>
                 )}
               </li>

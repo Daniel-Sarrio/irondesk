@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { useApi } from "@/lib/hooks";
 import { formatDateTime, formatMoney, methodLabel } from "@/lib/format";
 import { itemName } from "@/lib/products";
@@ -136,35 +136,44 @@ export default function VentasPage() {
                   const state = saleState(sale);
                   const struck = state === "VOIDED" ? struckClass : "";
                   return (
-                    <tr key={sale.id} className={tr}>
-                      <td className={`${td} whitespace-nowrap ${struck}`}>{formatDateTime(sale.createdAt)}</td>
-                      <td className={td}>
-                        <SaleItems sale={sale} />
-                        <ReturnsList sale={sale} />
-                      </td>
-                      <td className={`${td} ${struck}`}>
-                        <ClientName sale={sale} />
-                      </td>
-                      <td className={`${td} ${struck}`}>{methodLabel[sale.method]}</td>
-                      <td className={`${td} text-right font-medium`}>
-                        <span className={struck}>{formatMoney(sale.total)}</span>
-                        {state === "PARTIAL" && (
-                          <span className="block text-sm font-normal text-tinta-suave">
-                            −{formatMoney(returnedAmount(sale))} devuelto
-                          </span>
-                        )}
-                      </td>
-                      <td className={td}>
-                        <Status tone={saleStateInfo[state].tone}>{saleStateInfo[state].label}</Status>
-                      </td>
-                      <td className={`${td} text-right`}>
-                        {state !== "VOIDED" && (
-                          <Button variant="secondary" icon={<IconUndo />} onClick={() => setReturning(sale)}>
-                            Devolver
-                          </Button>
-                        )}
-                      </td>
-                    </tr>
+                    <Fragment key={sale.id}>
+                      <tr className={tr}>
+                        <td className={`${td} whitespace-nowrap ${struck}`}>{formatDateTime(sale.createdAt)}</td>
+                        <td className={td}>
+                          <SaleItems sale={sale} />
+                        </td>
+                        <td className={`${td} ${struck}`}>
+                          <ClientName sale={sale} />
+                        </td>
+                        <td className={`${td} ${struck}`}>{methodLabel[sale.method]}</td>
+                        <td className={`${td} text-right font-medium`}>
+                          <span className={struck}>{formatMoney(sale.total)}</span>
+                          {state === "PARTIAL" && (
+                            <span className="block text-sm font-normal text-tinta-suave">
+                              −{formatMoney(returnedAmount(sale))} devuelto
+                            </span>
+                          )}
+                        </td>
+                        <td className={td}>
+                          <Status tone={saleStateInfo[state].tone}>{saleStateInfo[state].label}</Status>
+                        </td>
+                        <td className={`${td} text-right`}>
+                          {state !== "VOIDED" && (
+                            <Button variant="secondary" icon={<IconUndo />} onClick={() => setReturning(sale)}>
+                              Devolver
+                            </Button>
+                          )}
+                        </td>
+                      </tr>
+                      {/* Las devoluciones, en una fila propia debajo de la venta */}
+                      {sale.returns.length > 0 && (
+                        <tr className="bg-tiza/40">
+                          <td colSpan={7} className="px-4 pb-2.5 pt-0">
+                            <ReturnsList sale={sale} />
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
                   );
                 })}
               </tbody>
