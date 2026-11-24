@@ -8,6 +8,7 @@ import { useApi, useDebounce } from "@/lib/hooks";
 import { formatMoney, formatTimestamp, methodLabel } from "@/lib/format";
 import { pageInfo } from "@/lib/pagination";
 import type { Client, PaymentMethod, PaymentPage } from "@/lib/types";
+import { ExportIncomeButton } from "@/components/ExportIncomeButton";
 import { MonthlyIncomeChart } from "@/components/MonthlyIncomeChart";
 import { PaymentActions } from "@/components/PaymentActions";
 import {
@@ -46,8 +47,10 @@ export default function PagosPage() {
   const [page, setPage] = useState(1);
   const [creating, setCreating] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
   // Sube cada vez que cambian los pagos, para que el gráfico se recargue
   const [chartKey, setChartKey] = useState(0);
+  const [chartMonths, setChartMonths] = useState(12); // meses del gráfico (y de la exportación)
 
   // Se busca cuando el usuario deja de escribir, no con cada letra
   const debouncedSearch = useDebounce(search.trim());
@@ -95,13 +98,22 @@ export default function PagosPage() {
         subtitle="Cobros de planes y otros pagos de los clientes."
         icon={<IconPayments />}
         actions={
-          <Button onClick={() => setCreating(true)} icon={<IconPlus />}>
-            Registrar pago
-          </Button>
+          <>
+            <ExportIncomeButton months={chartMonths} onError={setExportError} />
+            <Button onClick={() => setCreating(true)} icon={<IconPlus />}>
+              Registrar pago
+            </Button>
+          </>
         }
       />
 
-      <MonthlyIncomeChart refreshKey={chartKey} />
+      {exportError && (
+        <div className="mb-4">
+          <ErrorNote message={exportError} />
+        </div>
+      )}
+
+      <MonthlyIncomeChart refreshKey={chartKey} months={chartMonths} onMonthsChange={setChartMonths} />
 
       <section aria-label="Filtros" className="mb-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">

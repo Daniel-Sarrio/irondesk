@@ -24,12 +24,15 @@ interface Props {
   // La página lo aumenta cada vez que se cobra, registra o borra un pago,
   // y entonces el gráfico vuelve a pedir los datos.
   refreshKey: number;
+  // Meses que se ven. Los guarda la página para que "Exportar a Excel"
+  // descargue exactamente los mismos.
+  months: number;
+  onMonthsChange: (months: number) => void;
 }
 
 // Gráfico de barras apiladas (cuotas y productos) con lo ingresado cada mes
 // y un resumen en texto al lado. El resumen usa el total de cada mes.
-export function MonthlyIncomeChart({ refreshKey }: Props) {
-  const [months, setMonths] = useState(12);
+export function MonthlyIncomeChart({ refreshKey, months, onMonthsChange: setMonths }: Props) {
   const { data, error, reload } = useApi<MonthlyIncome[]>(`/payments/monthly?months=${months}`);
 
   useEffect(() => {

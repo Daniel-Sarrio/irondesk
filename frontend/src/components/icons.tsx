@@ -135,6 +135,13 @@ export const IconPlus = (props: IconProps) => (
   </Icon>
 );
 
+export const IconDownload = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M12 4v11M7 10.5l5 5 5-5" />
+    <path d="M4.5 19.5h15" />
+  </Icon>
+);
+
 export const IconMinus = (props: IconProps) => (
   <Icon {...props}>
     <path d="M5 12h14" />
