@@ -75,7 +75,7 @@ export type StockState = "OUT" | "LOW" | "OK"; // agotado | poco stock | en stoc
 export interface ProductVariant {
   id: number;
   productId: number;
-  name: string | null; // null si el producto no tiene versiones
+  name: string | null; // null si el producto no tiene variaciones
   price: string;
   stock: number;
   minStock: number;
@@ -96,7 +96,7 @@ export interface Product {
   active: boolean;
   createdAt: string;
   variants: ProductVariant[];
-  // Calculado con las versiones activas
+  // Calculado con las variaciones activas
   totalStock: number;
   state: StockState;
   minPrice: number | null;
@@ -257,7 +257,7 @@ export interface DashboardData {
     count: number;
     amount: number;
   }[];
-  // Versiones a la venta con poco stock o agotadas (como mucho 8)
+  // Variaciones a la venta con poco stock o agotadas (como mucho 8)
   lowStock: {
     id: number;
     productId: number;

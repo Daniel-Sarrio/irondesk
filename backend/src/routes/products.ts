@@ -21,28 +21,28 @@ const productSchema = z.object({
 });
 
 const newVariantSchema = z.object({
-  name: optionalText, // null si el producto no tiene versiones
+  name: optionalText, // null si el producto no tiene variaciones
   price,
   stock: units.default(0), // stock inicial
   minStock: units.default(0),
 });
 
-// Crear un producto con sus versiones en la misma petición.
-// Un producto sin versiones reales lleva una sola, sin nombre.
+// Crear un producto con sus variaciones en la misma petición.
+// Un producto sin variaciones reales lleva una sola, sin nombre.
 const createSchema = productSchema
-  .extend({ variants: z.array(newVariantSchema).min(1, "Añade al menos una versión").max(30) })
+  .extend({ variants: z.array(newVariantSchema).min(1, "Añade al menos una variación").max(30) })
   .superRefine((product, ctx) => {
     if (product.variants.length < 2) return;
     product.variants.forEach((variant, index) => {
       if (!variant.name) {
-        ctx.addIssue({ code: "custom", path: ["variants", index, "name"], message: "Ponle nombre a cada versión" });
+        ctx.addIssue({ code: "custom", path: ["variants", index, "name"], message: "Ponle nombre a cada variación" });
       } else if (product.variants.slice(0, index).some((other) => sameName(other.name, variant.name))) {
-        ctx.addIssue({ code: "custom", path: ["variants", index, "name"], message: "Ya hay otra versión con este nombre" });
+        ctx.addIssue({ code: "custom", path: ["variants", index, "name"], message: "Ya hay otra variación con este nombre" });
       }
     });
   });
 
-// GET /api/products  (todos, también los desactivados, con sus versiones)
+// GET /api/products  (todos, también los desactivados, con sus variaciones)
 router.get("/", async (_req, res) => {
   const products = await prisma.product.findMany({ orderBy: { name: "asc" }, include: withVariants });
   res.json(products.map(withSummary));
@@ -76,7 +76,7 @@ router.post("/", async (req, res) => {
   res.status(201).json(withSummary(product));
 });
 
-// PUT /api/products/3  (solo los datos del producto; las versiones tienen sus propias rutas)
+// PUT /api/products/3  (solo los datos del producto; las variaciones tienen sus propias rutas)
 router.put("/:id", async (req, res) => {
   const id = idParam.parse(req.params.id);
   const data = productSchema.parse(req.body);
@@ -86,7 +86,7 @@ router.put("/:id", async (req, res) => {
 
 // Un producto con ventas no se borra (se perdería el historial): se desactiva
 // con PUT { active: false }, igual que los planes. Sin ventas, se borra con sus
-// versiones y su historial de stock.
+// variaciones y su historial de stock.
 router.delete("/:id", async (req, res) => {
   const id = idParam.parse(req.params.id);
   const product = await prisma.product.findUniqueOrThrow({ where: { id }, include: { variants: true } });
@@ -124,24 +124,24 @@ router.delete("/:id/image", async (req, res) => {
   res.status(204).end();
 });
 
-// POST /api/products/3/variants  (añadir una versión a un producto que ya existe)
+// POST /api/products/3/variants  (añadir una variación a un producto que ya existe)
 router.post("/:id/variants", async (req, res) => {
   const id = idParam.parse(req.params.id);
   const data = newVariantSchema
-    .extend({ name: z.string().trim().min(1, "Ponle nombre a la versión").max(60, "Como mucho 60 caracteres") })
+    .extend({ name: z.string().trim().min(1, "Ponle nombre a la variación").max(60, "Como mucho 60 caracteres") })
     .parse(req.body);
 
   const siblings = await prisma.productVariant.findMany({ where: { productId: id } });
   if (siblings.length === 0) await prisma.product.findUniqueOrThrow({ where: { id } }); // 404 si no existe
 
-  // Si el producto tenía una sola versión sin nombre (un producto simple),
+  // Si el producto tenía una sola variación sin nombre (un producto simple),
   // primero hay que ponerle nombre para poder distinguirlas.
   if (siblings.some((variant) => variant.name === null)) {
-    res.status(409).json({ error: "Ponle nombre a la versión actual antes de añadir otra (por ejemplo, «Normal»)." });
+    res.status(409).json({ error: "Ponle nombre a la variación actual antes de añadir otra (por ejemplo, «Normal»)." });
     return;
   }
   if (siblings.some((variant) => sameName(variant.name, data.name))) {
-    res.status(409).json({ error: "Ya hay otra versión con este nombre." });
+    res.status(409).json({ error: "Ya hay otra variación con este nombre." });
     return;
   }
 

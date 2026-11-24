@@ -13,7 +13,7 @@ export function imageUrl(filename: string | null | undefined): string | null {
   return filename ? `/api/uploads/products/${encodeURIComponent(filename)}` : null;
 }
 
-// Una versión sin imagen usa la del producto
+// Una variación sin imagen usa la del producto
 export function variantImage(variant: ProductVariant, product: Product): string | null {
   return imageUrl(variant.image ?? product.image);
 }
@@ -25,7 +25,7 @@ export function priceRange(product: Pick<Product, "minPrice" | "maxPrice">): str
   return `desde ${formatMoney(product.minPrice)}`;
 }
 
-// "Creatina 1 kg", o solo "Shaker" si no tiene nombre de versión
+// "Creatina 1 kg", o solo "Shaker" si no tiene nombre de variación
 export function itemName(productName: string, variantName: string | null): string {
   return variantName ? `${productName} ${variantName}` : productName;
 }

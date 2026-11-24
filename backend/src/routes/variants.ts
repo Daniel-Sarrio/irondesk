@@ -24,16 +24,16 @@ router.put("/:id", async (req, res) => {
   const variant = await prisma.productVariant.findUniqueOrThrow({ where: { id } });
   const siblings = await prisma.productVariant.findMany({ where: { productId: variant.productId, id: { not: id } } });
 
-  // Solo un producto con una única versión puede dejarla sin nombre
+  // Solo un producto con una única variación puede dejarla sin nombre
   if (!data.name && siblings.length > 0) {
     res.status(400).json({
       error: "Datos no válidos",
-      details: [{ field: "name", message: "Ponle nombre: este producto tiene más versiones" }],
+      details: [{ field: "name", message: "Ponle nombre: este producto tiene más variaciones" }],
     });
     return;
   }
   if (data.name && siblings.some((other) => sameName(other.name, data.name))) {
-    res.status(409).json({ error: "Ya hay otra versión con este nombre." });
+    res.status(409).json({ error: "Ya hay otra variación con este nombre." });
     return;
   }
 
@@ -50,12 +50,12 @@ router.delete("/:id", async (req, res) => {
   });
 
   if (variant._count.saleItems > 0) {
-    res.status(409).json({ error: "Esta versión tiene ventas. Desactívala en lugar de borrarla." });
+    res.status(409).json({ error: "Esta variación tiene ventas. Desactívala en lugar de borrarla." });
     return;
   }
   const siblings = await prisma.productVariant.count({ where: { productId: variant.productId } });
   if (siblings === 1) {
-    res.status(409).json({ error: "Es la única versión del producto. Si ya no lo vendes, borra o desactiva el producto." });
+    res.status(409).json({ error: "Es la única variación del producto. Si ya no lo vendes, borra o desactiva el producto." });
     return;
   }
 

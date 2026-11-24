@@ -26,8 +26,8 @@ const emptyRow = (): VariantRow => ({ key: nextKey++, name: "", price: "", stock
 
 /**
  * Crear o editar un producto.
- * - Al crear se eligen también sus versiones (o precio y stock si no tiene).
- * - Al editar solo se cambian los datos del producto y su imagen; las versiones
+ * - Al crear se eligen también sus variaciones (o precio y stock si no tiene).
+ * - Al editar solo se cambian los datos del producto y su imagen; las variaciones
  *   se editan una a una desde la ficha, para no mezclar cambios de stock.
  * onSaved recibe el id y, si alguna imagen no se pudo subir, un aviso.
  */
@@ -86,7 +86,7 @@ export function ProductForm({
       const created = await api.post<Product>("/products", { ...form, variants });
 
       // Las imágenes se suben después, cuando el producto ya existe. Las
-      // versiones vuelven en el mismo orden en que se enviaron.
+      // variaciones vuelven en el mismo orden en que se enviaron.
       const failed: string[] = [];
       const upload = async (path: string, file: File | null, what: string) => {
         if (!file) return;
@@ -120,7 +120,7 @@ export function ProductForm({
     }
   }
 
-  // Sin versiones, los errores de la única versión se muestran en sus campos
+  // Sin variaciones, los errores de la única variación se muestran en sus campos
   const singleError = (field: string) => fieldErrors[`variants.0.${field}`];
 
   return (
@@ -168,10 +168,10 @@ export function ProductForm({
 
       {!product && (
         <fieldset>
-          <legend className="mb-1 text-sm font-medium">¿Tiene versiones (tamaños, sabores)?</legend>
+          <legend className="mb-1 text-sm font-medium">¿Tiene variaciones (tamaños, sabores)?</legend>
           <div className="flex flex-wrap gap-x-6 gap-y-1">
             <Choice name="has-variants" label="No, es un producto simple" checked={!hasVariants} onChange={() => setHasVariants(false)} />
-            <Choice name="has-variants" label="Sí, tiene versiones" checked={hasVariants} onChange={() => setHasVariants(true)} />
+            <Choice name="has-variants" label="Sí, tiene variaciones" checked={hasVariants} onChange={() => setHasVariants(true)} />
           </div>
         </fieldset>
       )}
@@ -193,11 +193,11 @@ export function ProductForm({
       {!product && hasVariants && (
         <div className="space-y-3">
           <p className="text-sm text-tinta-suave">
-            Cada versión tiene su precio y su stock. «Aviso con»: cuando queden esas unidades o menos, saldrá como poco stock.
+            Cada variación tiene su precio y su stock. «Aviso con»: cuando queden esas unidades o menos, saldrá como poco stock.
           </p>
           {rows.map((row, index) => (
             <fieldset key={row.key} className="rounded-lg border border-linea p-3">
-              <legend className="px-1 text-sm font-medium">Versión {index + 1}</legend>
+              <legend className="px-1 text-sm font-medium">Variación {index + 1}</legend>
               <div className="grid gap-3 sm:grid-cols-[minmax(0,1.4fr)_repeat(3,minmax(0,1fr))]">
                 <Field label="Nombre" error={fieldErrors[`variants.${index}.name`]}>
                   <Input required placeholder="1 kg, vainilla…" value={row.name} onChange={(e) => setRow(row.key, { name: e.target.value })} />
@@ -214,7 +214,7 @@ export function ProductForm({
               </div>
               <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
                 <ImagePicker
-                  label="Imagen de esta versión (opcional)"
+                  label="Imagen de esta variación (opcional)"
                   current={null}
                   file={row.file}
                   removed={false}
@@ -224,14 +224,14 @@ export function ProductForm({
                 />
                 {rows.length > 2 && (
                   <Button variant="secondary" icon={<IconTrash />} onClick={() => setRows(rows.filter((r) => r.key !== row.key))}>
-                    Quitar versión
+                    Quitar variación
                   </Button>
                 )}
               </div>
             </fieldset>
           ))}
           <Button variant="secondary" icon={<IconPlus />} onClick={() => setRows([...rows, emptyRow()])}>
-            Añadir otra versión
+            Añadir otra variación
           </Button>
         </div>
       )}

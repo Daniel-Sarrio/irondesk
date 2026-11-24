@@ -1,6 +1,6 @@
 import type { Product, ProductVariant } from "@prisma/client";
 
-// Estado del stock de una versión:
+// Estado del stock de una variación:
 //   OUT  agotado (0 unidades)
 //   LOW  poco stock (quedan minStock o menos)
 //   OK   en stock
@@ -12,7 +12,7 @@ export function stockState(stock: number, minStock: number): StockState {
   return "OK";
 }
 
-// Nombre a mostrar: "Creatina 1 kg", o solo "Shaker" si no tiene versiones
+// Nombre a mostrar: "Creatina 1 kg", o solo "Shaker" si no tiene variaciones
 export function displayName(productName: string, variantName: string | null): string {
   return variantName ? `${productName} ${variantName}` : productName;
 }
@@ -20,10 +20,10 @@ export function displayName(productName: string, variantName: string | null): st
 type VariantWithSales = ProductVariant & { _count: { saleItems: number } };
 
 /**
- * Añade a un producto lo que se calcula a partir de sus versiones: stock total,
- * precio mínimo y máximo, estado y si tiene ventas. Solo cuentan las versiones
- * activas (una versión desactivada ya no se vende).
- * Estado del producto: agotado si no queda nada; poco stock si alguna versión
+ * Añade a un producto lo que se calcula a partir de sus variaciones: stock total,
+ * precio mínimo y máximo, estado y si tiene ventas. Solo cuentan las variaciones
+ * activas (una variación desactivada ya no se vende).
+ * Estado del producto: agotado si no queda nada; poco stock si alguna variación
  * está agotada o por debajo del mínimo; en stock si todas van bien.
  */
 export function withSummary(product: Product & { variants: VariantWithSales[] }) {
@@ -52,7 +52,7 @@ export function withSummary(product: Product & { variants: VariantWithSales[] })
   };
 }
 
-// Para pedir a Prisma un producto con sus versiones (y cuántas ventas tiene cada una)
+// Para pedir a Prisma un producto con sus variaciones (y cuántas ventas tiene cada una)
 export const withVariants = {
   variants: {
     orderBy: { id: "asc" },
@@ -60,7 +60,7 @@ export const withVariants = {
   },
 } as const;
 
-// Dos versiones del mismo producto no pueden llamarse igual ("1 kg" y "1 KG")
+// Dos variaciones del mismo producto no pueden llamarse igual ("1 kg" y "1 KG")
 export function sameName(a?: string | null, b?: string | null): boolean {
   return (a ?? "").trim().toLowerCase() === (b ?? "").trim().toLowerCase();
 }

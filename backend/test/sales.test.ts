@@ -28,7 +28,7 @@ async function call(method: string, path: string, body?: unknown) {
   return { status: res.status, data: text ? JSON.parse(text) : null };
 }
 
-// Un producto con dos versiones: A (12,35 €, 3 unidades) y B (7,10 €, 1 unidad)
+// Un producto con dos variaciones: A (12,35 €, 3 unidades) y B (7,10 €, 1 unidad)
 async function setup() {
   const { data } = await call("POST", "/products", {
     name: "Producto de prueba",

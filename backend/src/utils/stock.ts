@@ -6,7 +6,7 @@ export type StockUpdate =
   | { mode: "set"; quantity: number; note?: string | null }; // se ha contado: este es el stock real
 
 /**
- * Cambia el stock de una versión y deja el cambio en el historial.
+ * Cambia el stock de una variación y deja el cambio en el historial.
  * - "add" suma lo recibido (movimiento RESTOCK).
  * - "set" fija el stock contado y guarda la diferencia (movimiento ADJUSTMENT).
  *   Aunque no haya diferencia se guarda, para que conste que se contó.

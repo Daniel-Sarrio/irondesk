@@ -48,7 +48,7 @@ export default function ProductoDetallePage() {
   const { data: product, error, reload } = useApi<Product>(`/products/${id}`);
   const { data: allProducts } = useApi<Product[]>("/products"); // para sugerir categorías
   const [dialog, setDialog] = useState<Dialog | null>(null);
-  const [selectedId, setSelectedId] = useState<number | null>(null); // versión del historial
+  const [selectedId, setSelectedId] = useState<number | null>(null); // variación del historial
   const [historyKey, setHistoryKey] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(searchParams.get("aviso"));
@@ -151,10 +151,10 @@ export default function ProductoDetallePage() {
         </div>
       </section>
 
-      {/* Versiones */}
+      {/* Variaciones */}
       <section className="mt-10">
         <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
-          <SectionTitle icon={<IconStack />}>{hasVersions ? "Versiones" : "Precio y stock"}</SectionTitle>
+          <SectionTitle icon={<IconStack />}>{hasVersions ? "Variaciones" : "Precio y stock"}</SectionTitle>
           <Button variant="secondary" icon={<IconPlus />} onClick={() => setDialog({ kind: "variant" })}>
             Añadir variación
           </Button>
@@ -174,7 +174,7 @@ export default function ProductoDetallePage() {
             <SectionTitle icon={<IconClock />}>Historial de stock</SectionTitle>
             {product.variants.length > 1 && (
               <div className="w-full sm:w-64">
-                <Field label="Versión">
+                <Field label="Variación">
                   <Select value={selected.id} onChange={(e) => setSelectedId(Number(e.target.value))}>
                     {product.variants.map((variant) => (
                       <option key={variant.id} value={variant.id}>
@@ -209,19 +209,19 @@ export default function ProductoDetallePage() {
         </Modal>
       )}
       {dialog?.kind === "variant" && (
-        <Modal title={dialog.variant ? `Editar ${dialog.variant.displayName}` : "Añadir versión"} onClose={() => setDialog(null)}>
+        <Modal title={dialog.variant ? `Editar ${dialog.variant.displayName}` : "Añadir variación"} onClose={() => setDialog(null)}>
           <VariantForm
             product={product}
             variant={dialog.variant}
             onCancel={() => setDialog(null)}
-            onSaved={() => done(dialog.variant ? "Versión guardada." : "Versión añadida.")}
+            onSaved={() => done(dialog.variant ? "Variación guardada." : "Variación añadida.")}
           />
         </Modal>
       )}
       {dialog?.kind === "delete" && (
         <Modal title="Borrar producto" onClose={() => setDialog(null)}>
           <p>
-            Se borrará <strong>{product.name}</strong> con todas sus versiones, sus imágenes y su historial de stock. No se
+            Se borrará <strong>{product.name}</strong> con todas sus variaciones, sus imágenes y su historial de stock. No se
             puede deshacer.
           </p>
           <div className="mt-5 flex flex-wrap justify-end gap-2">
@@ -299,7 +299,7 @@ function VariantTable({
         <TableWrap>
           <thead>
             <tr>
-              <th className={head}>Versión</th>
+              <th className={head}>Variación</th>
               <th className={`${head} text-right`}>Precio</th>
               <th className={`${head} text-right`}>Stock</th>
               <th className={`${head} text-right`}>Aviso con</th>
@@ -367,7 +367,7 @@ function StockHistory({ variant }: { variant: ProductVariant }) {
   if (movements.length === 0) {
     return (
       <EmptyState title="Sin movimientos" icon={<IconClock />}>
-        Aquí verás cada venta, mercancía recibida y recuento de esta versión.
+        Aquí verás cada venta, mercancía recibida y recuento de esta variación.
       </EmptyState>
     );
   }

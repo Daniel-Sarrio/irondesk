@@ -66,7 +66,7 @@ router.get("/", async (_req, res) => {
       _sum: { amount: true },
       having: { clientId: { _count: { gte: MAX_UNPAID } } },
     }),
-    // Versiones a la venta con poco stock o agotadas (stock <= mínimo), las que menos tienen primero
+    // Variaciones a la venta con poco stock o agotadas (stock <= mínimo), las que menos tienen primero
     prisma.productVariant.findMany({
       where: {
         active: true,

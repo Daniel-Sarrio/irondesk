@@ -43,7 +43,7 @@ enum SaleStatus {
   VOIDED
 }
 
-// Por qué cambió el stock de una versión
+// Por qué cambió el stock de una variación
 enum StockReason {
   SALE // vendido en recepción
   RESTOCK // ha llegado mercancía
@@ -184,9 +184,9 @@ model RoutineExercise {
 
 // ---------- Inventario y ventas ----------
 
-// Solo hay dos niveles: producto -> versiones. El precio y el stock viven
-// SIEMPRE en la versión. Un producto sin versiones reales (un shaker) tiene
-// una única versión con name = null.
+// Solo hay dos niveles: producto -> variaciones. El precio y el stock viven
+// SIEMPRE en la variación. Un producto sin variaciones reales (un shaker) tiene
+// una única variación con name = null.
 model Product {
   id          Int              @id @default(autoincrement())
   name        String
@@ -194,7 +194,7 @@ model Product {
   category    String? // texto libre: "Suplementos", "Bebidas"...
   image       String? // solo el nombre del archivo, en backend/uploads/products
   active      Boolean          @default(true)
-  // IVA en %: 21, 10, 4 o 0. Los precios de las versiones ya lo incluyen (PVP).
+  // IVA en %: 21, 10, 4 o 0. Los precios de las variaciones ya lo incluyen (PVP).
   taxRate     Int              @default(21)
   createdAt   DateTime         @default(now())
   variants    ProductVariant[]
@@ -203,7 +203,7 @@ model Product {
 model ProductVariant {
   id        Int             @id @default(autoincrement())
   productId Int
-  name      String? // "1 kg", "sabor vainilla"... null si el producto no tiene versiones
+  name      String? // "1 kg", "sabor vainilla"... null si el producto no tiene variaciones
   price     Decimal         @db.Decimal(10, 2)
   stock     Int             @default(0) // nunca negativo
   minStock  Int             @default(0) // con stock <= minStock salta el aviso de poco stock
@@ -217,7 +217,7 @@ model ProductVariant {
   @@index([productId])
 }
 
-// Historial de cada cambio de stock de una versión
+// Historial de cada cambio de stock de una variación
 model StockMovement {
   id        Int            @id @default(autoincrement())
   variantId Int

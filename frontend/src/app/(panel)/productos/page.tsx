@@ -91,7 +91,7 @@ export default function ProductosPage() {
           <section aria-label="Filtros" className="mb-5 space-y-3">
             <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_14rem]">
               <Field label="Buscar">
-                <Input type="search" placeholder="Nombre, versión o categoría" value={search} onChange={(e) => setSearch(e.target.value)} />
+                <Input type="search" placeholder="Nombre, variación o categoría" value={search} onChange={(e) => setSearch(e.target.value)} />
               </Field>
               <Field label="Categoría">
                 <Select value={category} onChange={(e) => setCategory(e.target.value)}>

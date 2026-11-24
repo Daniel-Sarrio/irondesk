@@ -22,7 +22,7 @@ interface Option {
 }
 
 /**
- * Vender en recepción. Se abre con una versión ya añadida y permite añadir
+ * Vender en recepción. Se abre con una variación ya añadida y permite añadir
  * más artículos, elegir cómo paga y, si se quiere, a qué cliente.
  * El precio y el stock que se ven aquí son orientativos: el servidor usa
  * siempre los de la base de datos y rechaza la venta si ya no hay stock.
@@ -44,7 +44,7 @@ export function SaleModal({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Solo se pueden vender versiones activas de productos activos
+  // Solo se pueden vender variaciones activas de productos activos
   const options: Option[] = (products ?? []).flatMap((product) =>
     product.active ? product.variants.filter((v) => v.active).map((variant) => ({ variant, product })) : [],
   );

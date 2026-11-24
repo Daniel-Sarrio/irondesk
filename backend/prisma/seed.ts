@@ -154,7 +154,7 @@ function randomJoinDate(today: Date): Date {
 // Stock que queda al final, después de las ventas de ejemplo.
 // IVA de ejemplo: suplementos al 10 % y accesorios al 21 % (cada gimnasio debe
 // confirmar con su gestoría el tipo de sus productos).
-// Hay una versión con poco stock (Creatina 500 g) y otra agotada (vainilla).
+// Hay una variación con poco stock (Creatina 500 g) y otra agotada (vainilla).
 const demoProducts = [
   {
     name: "Creatina",
@@ -176,7 +176,7 @@ const demoProducts = [
       { name: "Chocolate", price: 14.9, stock: 8, minStock: 2 },
     ],
   },
-  // Producto simple: una sola versión sin nombre
+  // Producto simple: una sola variación sin nombre
   {
     name: "Shaker",
     category: "Accesorios",
@@ -186,7 +186,7 @@ const demoProducts = [
   },
 ];
 
-// Ventas de ejemplo: [meses atrás, día, hora, método, artículos ("Producto|Versión": unidades)]
+// Ventas de ejemplo: [meses atrás, día, hora, método, artículos ("Producto|Variación": unidades)]
 // La de 0 meses atrás es de hoy, dos horas antes de ejecutar el seed.
 const demoSales: [number, number, number, (typeof methods)[number], Record<string, number>][] = [
   [5, 3, 11, "CASH", { "Creatina|1 kg": 1 }],
@@ -216,7 +216,7 @@ async function seedProducts() {
       ? new Date(Date.now() - 2 * 3_600_000)
       : new Date(addDays(addMonths(startOfMonth(today), -monthsAgo), day - 1).getTime() + hour * 3_600_000);
 
-  // Unidades vendidas de cada versión, para calcular el stock inicial
+  // Unidades vendidas de cada variación, para calcular el stock inicial
   const sold = new Map<string, number>();
   for (const [, , , , items] of demoSales) {
     for (const [key, quantity] of Object.entries(items)) sold.set(key, (sold.get(key) ?? 0) + quantity);

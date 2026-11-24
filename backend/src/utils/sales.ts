@@ -28,14 +28,14 @@ export const saleInclude = {
  * Registra una venta en recepción. Todo va dentro de una transacción: si algo
  * falla (por ejemplo, no queda stock de un artículo), no se guarda nada.
  * - El precio sale siempre de la base de datos, nunca de lo que envía el navegador.
- * - Las líneas repetidas de la misma versión se juntan en una.
+ * - Las líneas repetidas de la misma variación se juntan en una.
  * - El stock se baja con un updateMany condicionado (solo si stock >= cantidad).
  *   La base de datos bloquea la fila mientras la cambia, así que si llegan dos
  *   ventas a la vez de la última unidad, la segunda ya ve el stock a 0, no
  *   actualiza nada y se cancela con un 409. El stock nunca queda negativo.
  */
 export async function createSale(input: NewSale, adminId: number | null) {
-  // { 7: 2, 9: 1 }: versión -> unidades, juntando las líneas repetidas
+  // { 7: 2, 9: 1 }: variación -> unidades, juntando las líneas repetidas
   const quantities = new Map<number, number>();
   for (const item of input.items) {
     quantities.set(item.variantId, (quantities.get(item.variantId) ?? 0) + item.quantity);

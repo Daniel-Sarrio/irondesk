@@ -32,8 +32,8 @@ function useFormErrors() {
 }
 
 /**
- * Editar una versión, o añadir una nueva si no se pasa `variant`.
- * Si el producto era simple (una sola versión sin nombre), para añadir otra
+ * Editar una variación, o añadir una nueva si no se pasa `variant`.
+ * Si el producto era simple (una sola variación sin nombre), para añadir otra
  * primero hay que ponerle nombre a la que ya tiene: el formulario lo pide.
  */
 export function VariantForm({
@@ -55,7 +55,7 @@ export function VariantForm({
     stock: "0",
     minStock: variant ? String(variant.minStock) : "0",
     active: variant?.active ?? true,
-    currentName: "", // nombre para la versión sin nombre que ya existía
+    currentName: "", // nombre para la variación sin nombre que ya existía
   });
   const [image, setImage] = useState<File | null>(null);
   const [imageRemoved, setImageRemoved] = useState(false);
@@ -99,7 +99,7 @@ export function VariantForm({
     <form onSubmit={onSubmit} className="space-y-4">
       {unnamed && (
         <Field
-          label={`Nombre para la versión que ya tienes (${formatMoney(unnamed.price)}, ${formatUnits(unnamed.stock)})`}
+          label={`Nombre para la variación que ya tienes (${formatMoney(unnamed.price)}, ${formatUnits(unnamed.stock)})`}
           hint="Para distinguirlas: por ejemplo «Normal» o «500 ml»."
         >
           <Input required autoFocus value={form.currentName} onChange={(e) => set("currentName", e.target.value)} />
@@ -107,7 +107,7 @@ export function VariantForm({
       )}
 
       <Field
-        label={isOnly ? "Nombre de la versión (opcional)" : "Nombre de la versión"}
+        label={isOnly ? "Nombre de la variación (opcional)" : "Nombre de la variación"}
         hint={isOnly ? "Déjalo vacío si el producto no tiene tamaños ni sabores." : "Por ejemplo: 1 kg, sabor vainilla."}
         error={fieldErrors.name}
       >
@@ -130,7 +130,7 @@ export function VariantForm({
       {variant && <p className="text-sm text-tinta-suave">El stock se cambia con «Actualizar stock», para que quede en el historial.</p>}
 
       <ImagePicker
-        label="Imagen de la versión (opcional)"
+        label="Imagen de la variación (opcional)"
         current={imageUrl(variant?.image)}
         file={image}
         removed={imageRemoved}
@@ -145,7 +145,7 @@ export function VariantForm({
       {variant && (
         <Choice
           type="checkbox"
-          label="Versión activa (se puede vender)"
+          label="Variación activa (se puede vender)"
           checked={form.active}
           onChange={(e) => set("active", e.target.checked)}
         />
@@ -158,7 +158,7 @@ export function VariantForm({
           Cancelar
         </Button>
         <Button type="submit" disabled={saving}>
-          {saving ? "Guardando…" : variant ? "Guardar cambios" : "Añadir versión"}
+          {saving ? "Guardando…" : variant ? "Guardar cambios" : "Añadir variación"}
         </Button>
       </div>
     </form>
