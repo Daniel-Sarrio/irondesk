@@ -16,7 +16,12 @@ Panel de administración para gimnasios de barrio. Sustituye al cuaderno y las f
 - **Ajustes**: nombre, razón social, NIF y dirección del gimnasio, que salen en los tickets.
 - **Acceso**: inicio de sesión de administrador con cookie segura.
 
-Pendiente: planes de entrenamiento, seguimiento de progreso, configuración del perfil, avisos de caducidad por email e importación de clientes desde CSV.
+### Próximas mejoras
+
+- Importar clientes desde un archivo CSV.
+- Avisos de caducidad por email.
+- Configuración del perfil del administrador.
+- Planes de entrenamiento y seguimiento del progreso de cada cliente.
 
 ## Tecnologías
 
@@ -57,7 +62,7 @@ npm run dev                         # http://localhost:4100/api/health
 
 ```bash
 cd frontend
-npm install
+npm install                         # si cambiaste el puerto del backend: cp .env.example .env.local
 npm run dev                         # http://localhost:3000
 ```
 
@@ -178,3 +183,7 @@ irondesk/
 - Cambiar `JWT_SECRET` y todas las contraseñas de ejemplo.
 - RGPD: política de privacidad, contrato de encargado del tratamiento con el gimnasio y consentimiento firmado de cada cliente (la ficha ya lo registra).
 - No usar nunca datos reales de clientes en demos ni en el repositorio.
+
+## Licencia
+
+© 2026 Daniel Sarrio. **Todos los derechos reservados.** El código se publica solo como muestra de trabajo: puedes verlo, pero no usarlo, copiarlo ni modificarlo sin permiso. Consulta [LICENSE](LICENSE).
