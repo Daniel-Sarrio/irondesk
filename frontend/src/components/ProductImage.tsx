@@ -22,9 +22,9 @@ export function ProductImage({
 }) {
   if (!src) {
     return (
-      <div className={`grid aspect-square place-items-center bg-tiza text-gris/50 ${className}`}>
+      <div className={`grid aspect-square place-items-center bg-tiza/70 text-linea ${className}`}>
         {/* .plate tiene un tamaño fijo en globals.css: aquí se agranda con style */}
-        <span aria-hidden="true" className="plate" style={{ width: "42%", height: "42%" }} />
+        <span aria-hidden="true" className="plate" style={{ width: "30%", height: "30%" }} />
         <span className="sr-only">{alt} (sin imagen)</span>
       </div>
     );
@@ -102,7 +102,7 @@ export function ImagePicker({
         <div className="min-w-0 space-y-2">
           <div className="flex flex-wrap gap-2">
             {/* El input de archivo va dentro de la etiqueta, que tiene aspecto de botón */}
-            <label className="inline-flex h-10 cursor-pointer items-center rounded-md border border-linea bg-papel px-4 font-medium transition-colors hover:bg-tiza focus-within:outline-2 focus-within:outline-hierro">
+            <label className="inline-flex h-9 cursor-pointer items-center rounded border border-linea bg-papel px-3.5 font-medium transition-colors hover:bg-tiza focus-within:outline-2 focus-within:outline-hierro">
               {shown ? "Cambiar imagen" : "Elegir imagen"}
               <input type="file" accept={IMAGE_TYPES.join(",")} onChange={onChange} className="sr-only" />
             </label>

@@ -18,26 +18,24 @@ type Variant = "primary" | "secondary" | "danger" | "link";
 type Size = "md" | "sm";
 
 const variants: Record<Variant, string> = {
-  primary: "bg-suelo text-white shadow-hoja hover:bg-suelo-claro hover:shadow-hoja-alta",
-  secondary: "border border-linea bg-papel text-tinta shadow-hoja hover:border-tinta-suave/40 hover:bg-tiza",
-  danger: "border border-rojo/60 bg-papel text-rojo-tinta shadow-hoja hover:border-rojo hover:bg-rojo-suave",
-  link: "text-hierro hover:underline underline-offset-2",
+  primary: "bg-suelo text-white hover:bg-suelo-claro",
+  secondary: "border border-linea bg-papel text-tinta hover:border-tinta-suave/50 hover:bg-tiza/60",
+  danger: "border border-rojo/50 bg-papel text-rojo-tinta hover:border-rojo hover:bg-rojo-suave",
+  link: "text-hierro underline decoration-hierro/30 underline-offset-[3px] hover:decoration-hierro",
 };
 
-// Al pasar el ratón el botón se levanta un poco y al pulsarlo se hunde
-const motion =
-  "hover:-translate-y-px active:translate-y-0 active:scale-[0.97] " +
-  "disabled:hover:translate-y-0 disabled:active:scale-100";
+// Al pulsar, el botón se hunde un poco
+const motion = "active:translate-y-px disabled:active:translate-y-0";
 
 // Se exporta para poder dar aspecto de botón a un <Link>
 export function buttonClass(variant: Variant = "primary", size: Size = "md") {
-  const height = variant === "link" ? "" : size === "md" ? "h-10 px-4" : "h-8 px-3 text-sm";
+  const height = variant === "link" ? "" : size === "md" ? "h-9 px-3.5 text-[0.9375rem]" : "h-8 px-2.5 text-sm";
   return [
-    "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md font-medium select-none",
-    "transition-[background-color,border-color,color,box-shadow,transform] duration-150 ease-out",
+    "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded font-medium select-none",
+    "transition-[background-color,border-color,color,text-decoration-color,transform] duration-150 ease-out",
     "disabled:cursor-not-allowed disabled:opacity-50",
     // Los iconos dentro de un botón miden lo mismo que el texto
-    "[&>svg]:size-[1.15em]",
+    "[&>svg]:size-[1.1em]",
     variant === "link" ? "" : motion,
     height,
     variants[variant],
@@ -63,9 +61,9 @@ export function Button({
 // ---------- Formularios ----------
 
 const controlClass =
-  "w-full rounded-md border border-linea bg-papel px-3 py-2 text-tinta placeholder:text-tinta-suave/70 " +
+  "w-full rounded border border-linea bg-papel px-3 py-[0.4375rem] text-tinta placeholder:text-tinta-suave/60 " +
   "transition-[border-color,box-shadow] duration-150 hover:border-tinta-suave/50 " +
-  "focus-visible:border-hierro focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-hierro/15 " +
+  "focus-visible:border-tinta focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hierro/25 " +
   "disabled:bg-tiza";
 
 export function Field({
@@ -81,7 +79,7 @@ export function Field({
 }) {
   return (
     <label className="block">
-      <span className="mb-1 block text-sm font-medium">{label}</span>
+      <span className="mb-1.5 block text-sm font-medium">{label}</span>
       {children}
       {hint && !error && <span className="mt-1 block text-sm text-tinta-suave">{hint}</span>}
       {error && <span className="mt-1 block animate-fade text-sm text-rojo-tinta">{error}</span>}
@@ -136,44 +134,29 @@ export function Status({ tone, children }: { tone: Tone; children: ReactNode }) 
 
 // ---------- Estructura de página ----------
 
-export const sectionTitle = "font-display text-2xl font-semibold tracking-tight";
+export const sectionTitle = "text-lg font-semibold tracking-tight";
 
-// Tarjeta blanca con borde y sombra suave (resúmenes, plan actual...)
-export const card = "rounded-lg border border-linea bg-papel shadow-hoja";
+// Hoja blanca con un borde fino (resúmenes, plan actual...)
+export const card = "rounded-md border border-linea bg-papel";
 
-// Título de sección con su icono delante
-export function SectionTitle({ icon, children, className = "" }: { icon?: ReactNode; children: ReactNode; className?: string }) {
-  return (
-    <h2 className={`${sectionTitle} flex items-center gap-2 [&>svg]:size-6 [&>svg]:text-tinta-suave ${className}`}>
-      {icon}
-      {children}
-    </h2>
-  );
+export function SectionTitle({ children, className = "" }: { children: ReactNode; className?: string }) {
+  return <h2 className={`${sectionTitle} ${className}`}>{children}</h2>;
 }
 
 export function PageHeader({
   title,
   subtitle,
-  icon,
   actions,
 }: {
   title: string;
   subtitle?: string;
-  icon?: ReactNode;
   actions?: ReactNode;
 }) {
   return (
-    <header className="mb-8 flex flex-wrap items-end justify-between gap-4">
-      <div className="flex items-center gap-4">
-        {icon && (
-          <span className="grid size-12 flex-none place-items-center rounded-xl bg-suelo text-white shadow-hoja-alta [&>svg]:size-6">
-            {icon}
-          </span>
-        )}
-        <div>
-          <h1 className="font-display text-4xl font-semibold leading-none tracking-tight">{title}</h1>
-          {subtitle && <p className="mt-1 text-tinta-suave">{subtitle}</p>}
-        </div>
+    <header className="mb-8 flex flex-wrap items-end justify-between gap-x-6 gap-y-4 border-b border-linea pb-6">
+      <div>
+        <h1 className="text-[2rem] font-semibold leading-tight tracking-[-0.02em]">{title}</h1>
+        {subtitle && <p className="mt-1 text-tinta-suave">{subtitle}</p>}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
     </header>
@@ -183,7 +166,7 @@ export function PageHeader({
 export function Loading() {
   return (
     <p role="status" className="flex items-center gap-3 py-10 text-tinta-suave">
-      <span aria-hidden="true" className="size-5 animate-spin-slow rounded-full border-2 border-linea border-t-suelo" />
+      <span aria-hidden="true" className="size-4 animate-spin-slow rounded-full border-2 border-linea border-t-tinta" />
       Cargando…
     </p>
   );
@@ -228,24 +211,17 @@ export function SuccessNote({ message, onClose, action }: { message: string; onC
 
 export function EmptyState({
   title,
-  icon,
   children,
   action,
 }: {
   title: string;
-  icon?: ReactNode;
   children?: ReactNode;
   action?: ReactNode;
 }) {
   return (
-    <div className="animate-rise rounded-lg border border-dashed border-linea bg-papel px-6 py-10 text-center">
-      {icon && (
-        <span className="mx-auto mb-3 grid size-12 place-items-center rounded-full bg-tiza text-tinta-suave [&>svg]:size-6">
-          {icon}
-        </span>
-      )}
-      <p className="font-display text-2xl font-semibold">{title}</p>
-      {children && <p className="mx-auto mt-1 max-w-md text-tinta-suave">{children}</p>}
+    <div className="animate-fade rounded-md border border-dashed border-linea px-5 py-6">
+      <p className="font-medium">{title}</p>
+      {children && <p className="mt-0.5 max-w-prose text-tinta-suave">{children}</p>}
       {action && <div className="mt-4">{action}</div>}
     </div>
   );
@@ -253,15 +229,14 @@ export function EmptyState({
 
 // ---------- Tablas ----------
 
-export const th =
-  "bg-tiza/60 px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wider text-tinta-suave whitespace-nowrap";
+export const th = "eyebrow border-b border-linea px-4 pb-2 pt-3 text-left font-medium whitespace-nowrap";
 export const td = "px-4 py-2.5 align-middle";
-// Fila de tabla que se ilumina al pasar el ratón
-export const tr = "border-t border-linea transition-colors duration-150 hover:bg-tiza/60";
+// Fila de tabla que se marca al pasar el ratón
+export const tr = "border-t border-linea first:border-t-0 transition-colors duration-100 hover:bg-tiza/50";
 
 export function TableWrap({ children }: { children: ReactNode }) {
   return (
-    <div className={`${card} animate-rise overflow-x-auto`}>
+    <div className={`${card} animate-fade overflow-x-auto`}>
       <table className="w-full">{children}</table>
     </div>
   );
@@ -328,21 +303,21 @@ export function Modal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex animate-fade items-start justify-center overflow-y-auto bg-suelo/60 p-4 backdrop-blur-[2px] sm:p-10"
+      className="fixed inset-0 z-50 flex animate-fade items-start justify-center overflow-y-auto bg-suelo/45 p-4 sm:p-10"
       onMouseDown={onClose}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`relative w-full ${wide ? "max-w-2xl" : "max-w-xl"} animate-pop rounded-xl bg-papel p-5 text-left shadow-2xl sm:p-6`}
+        className={`relative w-full ${wide ? "max-w-2xl" : "max-w-xl"} animate-pop rounded-md border border-linea bg-papel p-5 text-left shadow-hoja-alta sm:p-6`}
         onMouseDown={(event) => event.stopPropagation()}
       >
         <button
           type="button"
           aria-label="Cerrar"
           onClick={onClose}
-          className="absolute right-3 top-3 grid size-10 place-items-center rounded-md text-tinta-suave transition-colors hover:bg-tiza hover:text-tinta"
+          className="absolute right-3 top-3 grid size-9 place-items-center rounded text-tinta-suave transition-colors hover:bg-tiza hover:text-tinta"
         >
           <IconClose />
         </button>

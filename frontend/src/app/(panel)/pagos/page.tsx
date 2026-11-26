@@ -29,7 +29,7 @@ import {
   th,
   tr,
 } from "@/components/ui";
-import { IconPayments, IconPlus } from "@/components/icons";
+import { IconPlus } from "@/components/icons";
 
 const filters = [
   { value: "", label: "Todos" },
@@ -96,7 +96,6 @@ export default function PagosPage() {
       <PageHeader
         title="Pagos"
         subtitle="Cobros de planes y otros pagos de los clientes."
-        icon={<IconPayments />}
         actions={
           <>
             <ExportIncomeButton months={chartMonths} onError={setExportError} />
@@ -180,14 +179,13 @@ export default function PagosPage() {
       ) : payments.length === 0 ? (
         <EmptyState
           title={hasFilters ? "No hay pagos con estos filtros" : "Aún no hay pagos"}
-          icon={<IconPayments />}
           action={
             hasFilters ? (
               <Button variant="secondary" onClick={clearFilters}>
                 Quitar filtros
               </Button>
             ) : (
-              <Button onClick={() => setCreating(true)}>Registrar el primero</Button>
+              <Button onClick={() => setCreating(true)} icon={<IconPlus />}>Registrar el primero</Button>
             )
           }
         >

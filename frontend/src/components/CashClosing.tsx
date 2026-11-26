@@ -6,7 +6,7 @@ import { api, ApiError } from "@/lib/api";
 import { formatDateTime, formatDayLong, formatMoney, formatTime } from "@/lib/format";
 import type { CashDay, CashEntry } from "@/lib/types";
 import { Button, card, ErrorNote, Field, Input, Modal, SectionTitle, Status, Textarea } from "./ui";
-import { IconCash, IconCheck, IconMinus, IconPlus, IconTrash, IconUndo } from "./icons";
+import { IconCheck, IconMinus, IconPlus, IconTrash, IconUndo } from "./icons";
 
 // Euros con céntimos exactos: suma y resta en céntimos
 const cents = (value: number | string) => Math.round(Number(value) * 100);
@@ -62,7 +62,7 @@ export function CashClosingSection({
   return (
     <section className="mt-10">
       <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
-        <SectionTitle icon={<IconCash />}>Efectivo y cierre</SectionTitle>
+        <SectionTitle>Efectivo y cierre</SectionTitle>
         <Status tone={closed ? "neutral" : "ok"}>{closed ? "Caja cerrada" : "Caja abierta"}</Status>
       </div>
 
@@ -110,7 +110,7 @@ export function CashClosingSection({
       )}
 
       {/* Entradas y salidas de efectivo del día */}
-      <h3 className="mb-2 mt-6 font-display text-xl font-semibold">Entradas y salidas de efectivo</h3>
+      <h3 className="mb-2 mt-6 text-base font-semibold">Entradas y salidas de efectivo</h3>
       {data.cashEntries.length === 0 ? (
         <p className="text-tinta-suave">
           Ninguna. Úsalas para el dinero que entra o sale de la caja sin ser un cobro: cambio, pago a un proveedor, retirada
@@ -170,8 +170,8 @@ export function CashClosingSection({
 function Amount({ label, children, strong = false }: { label: string; children: ReactNode; strong?: boolean }) {
   return (
     <div>
-      <dt className="text-sm text-tinta-suave">{label}</dt>
-      <dd className={strong ? "font-display text-2xl font-semibold" : "font-medium"}>{children}</dd>
+      <dt className="eyebrow">{label}</dt>
+      <dd className={strong ? "font-mono text-xl font-medium" : "font-medium"}>{children}</dd>
     </div>
   );
 }
@@ -266,7 +266,7 @@ function CloseModal({ data, onCancel, onDone }: { data: CashDay; onCancel: () =>
           <Input type="number" required min="0" step="0.01" value={opening} onChange={(e) => setOpening(e.target.value)} />
         </Field>
 
-        <dl className="grid grid-cols-2 gap-3 rounded-lg bg-tiza/60 p-3">
+        <dl className="grid grid-cols-2 gap-3 rounded-md bg-tiza/60 p-3">
           <Amount label="Cobrado en efectivo">{formatMoney(data.cash.cashIncome)}</Amount>
           <Amount label="Entradas − salidas">{formatMoney(euros(cents(data.cash.cashIn) - cents(data.cash.cashOut)))}</Amount>
           <Amount label="Debería haber" strong>

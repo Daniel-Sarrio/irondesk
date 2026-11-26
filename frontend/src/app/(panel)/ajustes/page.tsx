@@ -6,7 +6,7 @@ import { api, ApiError } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
 import type { GymSettings } from "@/lib/types";
 import { Button, card, ErrorNote, Field, Input, Loading, PageHeader, SuccessNote } from "@/components/ui";
-import { IconSettings } from "@/components/icons";
+
 
 // Datos del gimnasio. Salen en los tickets: sin razón social y NIF, un ticket
 // no vale como factura simplificada.
@@ -15,7 +15,7 @@ export default function AjustesPage() {
 
   return (
     <>
-      <PageHeader title="Ajustes" subtitle="Datos del gimnasio que salen en los tickets." icon={<IconSettings />} />
+      <PageHeader title="Ajustes" subtitle="Datos del gimnasio que salen en los tickets." />
       {error ? <ErrorNote message={error} /> : !data ? <Loading /> : <SettingsForm settings={data} />}
     </>
   );

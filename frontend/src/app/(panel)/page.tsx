@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useApi } from "@/lib/hooks";
 import { describeRemaining, formatDate, formatMoney, formatTimestamp, methodLabel, todayLong } from "@/lib/format";
-import type { ReactNode } from "react";
 import type { DashboardData, PaymentPage } from "@/lib/types";
 import {
   buttonClass,
@@ -20,19 +19,7 @@ import {
   tr,
 } from "@/components/ui";
 import { stockInfo } from "@/lib/products";
-import {
-  IconAlert,
-  IconBell,
-  IconBox,
-  IconCheck,
-  IconClock,
-  IconPayments,
-  IconPhone,
-  IconRenew,
-  IconToday,
-  IconUserCheck,
-  IconUserPlus,
-} from "@/components/icons";
+import { IconPhone, IconRenew } from "@/components/icons";
 
 export default function HoyPage() {
   const { data, error } = useApi<DashboardData>("/dashboard");
@@ -46,23 +33,19 @@ export default function HoyPage() {
 
   return (
     <>
-      <PageHeader title="Hoy" subtitle={todayLong()} icon={<IconToday />} />
+      <PageHeader title="Hoy" subtitle={todayLong()} />
 
-      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
-        <Summary label="Con plan vigente" value={String(data.clients.active)} icon={<IconUserCheck />} tone="verde" />
-        <Summary label="Con el plan caducado" value={String(data.clients.expired)} icon={<IconClock />} tone="rojo" />
-        <Summary label="Altas este mes" value={String(data.clients.newThisMonth)} icon={<IconUserPlus />} tone="hierro" />
-        <Summary
-          label="Cobrado este mes"
-          value={formatMoney(data.payments.incomeThisMonth)}
-          icon={<IconPayments />}
-          tone="amarillo"
-        />
+      {/* Cuatro cifras separadas por líneas finas: 2 × 2 en el móvil, en fila en pantallas mayores */}
+      <dl className={`${card} grid grid-cols-2 sm:grid-cols-4 [&>*:nth-child(-n+2)]:border-b sm:[&>*]:border-b-0 [&>*:nth-child(odd)]:border-r sm:[&>*:not(:last-child)]:border-r`}>
+        <Summary label="Con plan vigente" value={String(data.clients.active)} />
+        <Summary label="Con el plan caducado" value={String(data.clients.expired)} />
+        <Summary label="Altas este mes" value={String(data.clients.newThisMonth)} />
+        <Summary label="Cobrado este mes" value={formatMoney(data.payments.incomeThisMonth)} />
       </dl>
 
       {data.unpaid.length > 0 && (
         <section className="mt-10">
-          <SectionTitle icon={<IconAlert />} className="text-rojo-tinta">
+          <SectionTitle className="text-rojo-tinta">
             Impagos
           </SectionTitle>
           <p className="mb-3 text-tinta-suave">
@@ -114,13 +97,13 @@ export default function HoyPage() {
       )}
 
       <section className="mt-10">
-        <SectionTitle icon={<IconBell />}>Caducan en los próximos {data.expiringDays} días</SectionTitle>
+        <SectionTitle>Caducan en los próximos {data.expiringDays} días</SectionTitle>
         <p className="mb-3 text-tinta-suave">
           Planes que no se renuevan solos o clientes que se han dado de baja. Conviene avisarles.
         </p>
 
         {data.expiringSoon.length === 0 ? (
-          <EmptyState title="Nadie caduca esta semana" icon={<IconUserCheck />}>
+          <EmptyState title="Nadie caduca esta semana">
             Cuando un plan esté a punto de terminar, el cliente aparecerá aquí con su teléfono.
           </EmptyState>
         ) : (
@@ -180,7 +163,7 @@ export default function HoyPage() {
       <section className="mt-10">
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
-            <SectionTitle icon={<IconPayments />}>Cobros pendientes</SectionTitle>
+            <SectionTitle>Cobros pendientes</SectionTitle>
             {data.payments.pendingCount > 0 && (
               <p className="mb-3 text-tinta-suave">
                 {data.payments.pendingCount === 1
@@ -200,7 +183,7 @@ export default function HoyPage() {
         {pending.error ? (
           <ErrorNote message={pending.error} />
         ) : pendingPayments.length === 0 ? (
-          <EmptyState title="No hay cobros pendientes" icon={<IconCheck />}>
+          <EmptyState title="No hay cobros pendientes">
             Los pagos que registres como pendientes aparecerán aquí hasta que los cobres.
           </EmptyState>
         ) : (
@@ -240,7 +223,7 @@ export default function HoyPage() {
       <section className="mt-10">
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
-            <SectionTitle icon={<IconBox />}>Stock bajo</SectionTitle>
+            <SectionTitle>Stock bajo</SectionTitle>
             <p className="mb-3 text-tinta-suave">Artículos agotados o con las unidades del aviso o menos.</p>
           </div>
           {data.lowStock.length > 0 && (
@@ -251,7 +234,7 @@ export default function HoyPage() {
         </div>
 
         {data.lowStock.length === 0 ? (
-          <EmptyState title="Todo el stock está bien" icon={<IconCheck />}>
+          <EmptyState title="Todo el stock está bien">
             Cuando a un artículo le queden pocas unidades, aparecerá aquí.
           </EmptyState>
         ) : (
@@ -281,35 +264,12 @@ export default function HoyPage() {
   );
 }
 
-// Colores de cada tarjeta de resumen: fondo suave y el icono en el tono fuerte
-const summaryTones = {
-  verde: "bg-verde-suave text-verde-tinta",
-  rojo: "bg-rojo-suave text-rojo-tinta",
-  amarillo: "bg-amarillo-suave text-amarillo-tinta",
-  hierro: "bg-hierro/10 text-hierro",
-};
-
-function Summary({
-  label,
-  value,
-  icon,
-  tone,
-}: {
-  label: string;
-  value: string;
-  icon: ReactNode;
-  tone: keyof typeof summaryTones;
-}) {
+// Una cifra del resumen: la etiqueta pequeña encima y el número grande
+function Summary({ label, value }: { label: string; value: string }) {
   return (
-    // En el móvil el icono va encima del texto (no cabe al lado de importes largos)
-    <div
-      className={`${card} flex flex-col-reverse items-start gap-2 px-5 py-4 transition-shadow duration-150 hover:shadow-hoja-alta sm:flex-row sm:justify-between sm:gap-3`}
-    >
-      <div>
-        <dt className="text-sm text-tinta-suave">{label}</dt>
-        <dd className="font-display text-3xl font-semibold leading-tight">{value}</dd>
-      </div>
-      <span className={`grid size-10 flex-none place-items-center rounded-lg ${summaryTones[tone]}`}>{icon}</span>
+    <div className="border-linea px-5 py-4">
+      <dt className="eyebrow">{label}</dt>
+      <dd className="mt-1.5 font-mono text-[1.75rem] font-medium leading-none tracking-[-0.03em]">{value}</dd>
     </div>
   );
 }

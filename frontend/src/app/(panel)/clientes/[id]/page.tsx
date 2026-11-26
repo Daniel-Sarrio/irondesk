@@ -36,20 +36,7 @@ import {
   th,
   tr,
 } from "@/components/ui";
-import {
-  IconArrowLeft,
-  IconCheck,
-  IconClock,
-  IconEdit,
-  IconIdCard,
-  IconPayments,
-  IconPlans,
-  IconPlus,
-  IconPower,
-  IconRenew,
-  IconShield,
-  IconTrash,
-} from "@/components/icons";
+import { IconArrowLeft, IconCheck, IconEdit, IconPayments, IconPlus, IconPower, IconRenew, IconTrash } from "@/components/icons";
 
 export default function ClienteDetallePage() {
   const { id } = useParams<{ id: string }>();
@@ -121,7 +108,7 @@ export default function ClienteDetallePage() {
 
       <header className="mb-8 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-display text-4xl font-semibold tracking-tight">
+          <h1 className="text-[2rem] font-semibold leading-tight tracking-[-0.02em]">
             {client.firstName} {client.lastName}
           </h1>
           <p className="mt-0.5 flex flex-wrap items-center gap-x-4 text-tinta-suave">
@@ -148,11 +135,11 @@ export default function ClienteDetallePage() {
       )}
 
       <section>
-        <SectionTitle icon={<IconPlans />}>Plan actual</SectionTitle>
+        <SectionTitle>Plan actual</SectionTitle>
         {current ? (
-          <div className={`${card} mt-2 flex flex-wrap items-start justify-between gap-4 border-l-4 border-l-suelo px-5 py-4`}>
+          <div className={`${card} mt-2 flex flex-wrap items-start justify-between gap-4 px-5 py-4`}>
             <div>
-              <p className="font-display text-3xl font-semibold leading-tight">{current.plan.name}</p>
+              <p className="text-2xl font-semibold leading-tight tracking-tight">{current.plan.name}</p>
               <p className="mt-1">
                 Válido del {formatDate(current.startDate)} al {formatDate(current.endDate)}.{" "}
                 <span className="font-medium">{describeRemaining(current.endDate)}.</span>
@@ -183,7 +170,6 @@ export default function ClienteDetallePage() {
           <div className="mt-2">
             <EmptyState
               title="Todavía no tiene ningún plan"
-              icon={<IconPlans />}
               action={
                 <Button onClick={() => setModal("plan")} icon={<IconPlus />}>
                   Asignar plan
@@ -197,7 +183,7 @@ export default function ClienteDetallePage() {
       </section>
 
       <section className="mt-10">
-        <SectionTitle icon={<IconIdCard />}>Datos</SectionTitle>
+        <SectionTitle>Datos</SectionTitle>
         <dl className={`${card} mt-3 grid gap-x-8 gap-y-4 px-5 py-4 sm:grid-cols-2 lg:grid-cols-3`}>
           <Detail label="Teléfono" value={client.phone} />
           <Detail label="Email" value={client.email} />
@@ -215,11 +201,11 @@ export default function ClienteDetallePage() {
       </section>
 
       <section className="mt-10">
-        <SectionTitle icon={<IconPayments />} className="mb-3">
+        <SectionTitle className="mb-3">
           Pagos
         </SectionTitle>
         {client.payments.length === 0 ? (
-          <EmptyState title="Sin pagos registrados" icon={<IconPayments />}>
+          <EmptyState title="Sin pagos registrados">
             Al asignar un plan puedes registrar el cobro en el mismo paso.
           </EmptyState>
         ) : (
@@ -267,7 +253,7 @@ export default function ClienteDetallePage() {
 
       {client.memberships.length > 1 && (
         <section className="mt-10">
-          <SectionTitle icon={<IconClock />} className="mb-3">
+          <SectionTitle className="mb-3">
             Historial de planes
           </SectionTitle>
           <TableWrap>
@@ -307,7 +293,7 @@ export default function ClienteDetallePage() {
       )}
 
       <section className="mt-12 border-t border-linea pt-6">
-        <SectionTitle icon={<IconShield />}>Baja y borrado</SectionTitle>
+        <SectionTitle>Baja y borrado</SectionTitle>
         <p className="mb-3 mt-1 max-w-prose text-tinta-suave">
           Dar de baja conserva el historial: el plan deja de renovarse, pero el cliente mantiene el acceso hasta el
           final del periodo que ya pagó. Borrar sus datos es para cuando pide que se supriman (RGPD): se borran
@@ -453,8 +439,8 @@ function nextDay(iso: string) {
 function Detail({ label, value }: { label: string; value: string | null }) {
   return (
     <div>
-      <dt className="text-sm text-tinta-suave">{label}</dt>
-      <dd>{value || <span className="text-tinta-suave">—</span>}</dd>
+      <dt className="eyebrow">{label}</dt>
+      <dd className="mt-1">{value || <span className="text-tinta-suave">—</span>}</dd>
     </div>
   );
 }

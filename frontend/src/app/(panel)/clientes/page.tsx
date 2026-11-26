@@ -8,7 +8,7 @@ import { formatDate, stateInfo } from "@/lib/format";
 import type { Client } from "@/lib/types";
 import { ClientForm } from "@/components/ClientForm";
 import { Button, EmptyState, ErrorNote, Input, Loading, Modal, PageHeader, Status, TableWrap, td, th, tr } from "@/components/ui";
-import { IconSearch, IconUserPlus, IconUsers } from "@/components/icons";
+import { IconSearch, IconUserPlus } from "@/components/icons";
 
 const filters = [
   { value: "", label: "Todos" },
@@ -36,7 +36,6 @@ export default function ClientesPage() {
       <PageHeader
         title="Clientes"
         subtitle={clients ? (clients.length === 1 ? "1 cliente" : `${clients.length} clientes`) : undefined}
-        icon={<IconUsers />}
         actions={
           <Button onClick={() => setCreating(true)} icon={<IconUserPlus />}>
             Dar de alta
@@ -77,13 +76,12 @@ export default function ClientesPage() {
         <Loading />
       ) : clients.length === 0 ? (
         filtering ? (
-          <EmptyState title="Ningún cliente coincide" icon={<IconSearch />}>
+          <EmptyState title="Ningún cliente coincide">
             Prueba con otro nombre o quita el filtro de estado.
           </EmptyState>
         ) : (
           <EmptyState
             title="Aún no hay clientes"
-            icon={<IconUsers />}
             action={
               <Button onClick={() => setCreating(true)} icon={<IconUserPlus />}>
                 Dar de alta al primero

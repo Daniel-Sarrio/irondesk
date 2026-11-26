@@ -16,7 +16,6 @@ import {
 import { incomeChange, summarizeIncome } from "@/lib/income";
 import type { MonthlyIncome } from "@/lib/types";
 import { Button, EmptyState, ErrorNote, Loading, SectionTitle, card, td, th, tr } from "./ui";
-import { IconPayments } from "./icons";
 
 const ranges = [6, 12];
 
@@ -42,7 +41,7 @@ export function MonthlyIncomeChart({ refreshKey, months, onMonthsChange: setMont
   return (
     <section aria-labelledby="cobrado-por-mes" className={`${card} mb-8 animate-rise p-4 sm:p-6`}>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <SectionTitle icon={<IconPayments />}>
+        <SectionTitle>
           <span id="cobrado-por-mes">Cobrado por mes</span>
         </SectionTitle>
         <div role="group" aria-label="Meses que se muestran" className="flex gap-2">
@@ -64,7 +63,7 @@ export function MonthlyIncomeChart({ refreshKey, months, onMonthsChange: setMont
       ) : !data ? (
         <Loading />
       ) : data.every((row) => row.count === 0) ? (
-        <EmptyState title="Sin cobros en estos meses" icon={<IconPayments />}>
+        <EmptyState title="Sin cobros en estos meses">
           Cuando cobres algún pago, aquí verás lo ingresado cada mes.
         </EmptyState>
       ) : (
@@ -78,11 +77,11 @@ export function MonthlyIncomeChart({ refreshKey, months, onMonthsChange: setMont
 
 type Tag = "mejor" | "peor" | "en curso";
 
-// Las dos partes de cada barra. Productos en el verde oscuro del suelo, para
-// que se distinga del verde de las cuotas también en escala de grises.
+// Las dos partes de cada barra: cuotas en tinta y productos en el óxido del
+// acento. Se distinguen también en escala de grises (oscuro frente a medio).
 const SERIES = {
-  fees: { label: "Cuotas", color: "var(--color-verde)" },
-  products: { label: "Productos", color: "var(--color-suelo-claro)" },
+  fees: { label: "Cuotas", color: "var(--color-tinta)" },
+  products: { label: "Productos", color: "var(--color-hierro)" },
 };
 
 const Y_AXIS_WIDTH = 64; // px, sitio para "1800 €"
@@ -164,7 +163,7 @@ function ChartAndSummary({ rows }: { rows: MonthlyIncome[] }) {
                 dataKey="products"
                 name="Productos"
                 stackId="ingresos"
-                radius={[4, 4, 0, 0]}
+                radius={[2, 2, 0, 0]}
                 maxBarSize={40}
                 isAnimationActive={false}
               >
@@ -196,7 +195,7 @@ function ChartAndSummary({ rows }: { rows: MonthlyIncome[] }) {
         <summary className="cursor-pointer rounded-sm text-sm font-medium text-hierro hover:underline">
           Ver datos en tabla
         </summary>
-        <div className="mt-3 overflow-x-auto rounded-lg border border-linea">
+        <div className="mt-3 overflow-x-auto rounded-md border border-linea">
           <table className="w-full">
             <caption className="sr-only">Lo ingresado cada mes por cuotas y por productos, {range}</caption>
             <thead>

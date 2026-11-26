@@ -5,7 +5,6 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import { api } from "@/lib/api";
 import { Button, ErrorNote, Field, Input } from "@/components/ui";
-import { IconDumbbell, IconLogin } from "@/components/icons";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -29,45 +28,63 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="login-fondo flex min-h-screen items-center justify-center px-4 py-10">
-      <div className="w-full max-w-sm animate-pop">
-        <div className="mb-8 flex items-center gap-3 text-white">
-          <span className="grid size-14 place-items-center rounded-2xl bg-white/10 shadow-hoja-alta">
-            <IconDumbbell className="size-8" />
-          </span>
-          <div>
-            <h1 className="font-display text-5xl font-semibold leading-none tracking-tight">IronDesk</h1>
-            <p className="mt-1 text-suelo-texto">Socios, pagos y planes de tu gimnasio.</p>
-          </div>
+    <main className="grid min-h-screen lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+      {/* Marca: solo en pantallas grandes */}
+      <section className="hidden flex-col justify-between bg-suelo p-12 text-white lg:flex">
+        <p className="flex items-center gap-2.5">
+          <span aria-hidden="true" className="h-7 w-2 rounded-[1px] bg-hierro" />
+          <span className="text-3xl font-semibold tracking-[-0.03em]">IronDesk</span>
+        </p>
+        <div>
+          <p className="max-w-md text-[2rem] font-medium leading-tight tracking-[-0.02em]">
+            La recepción de tu gimnasio, sin cuaderno ni fichas de papel.
+          </p>
+          <ul className="mt-8 space-y-2 font-mono text-sm text-suelo-texto">
+            <li>Socios, planes y caducidades</li>
+            <li>Cobros, ventas y tickets</li>
+            <li>Caja diaria y cierre</li>
+          </ul>
         </div>
+        <p className="text-sm text-suelo-texto">Panel de administración</p>
+      </section>
 
-        <form onSubmit={onSubmit} className="space-y-4 rounded-xl bg-papel p-6 shadow-2xl">
-          <Field label="Email">
-            <Input
-              type="email"
-              required
-              autoFocus
-              autoComplete="username"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-          </Field>
-          <Field label="Contraseña">
-            <Input
-              type="password"
-              required
-              autoComplete="current-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-          </Field>
+      <div className="flex items-center justify-center px-5 py-12">
+        <div className="w-full max-w-sm animate-pop">
+          <p className="mb-10 flex items-center gap-2 lg:hidden">
+            <span aria-hidden="true" className="h-6 w-1.5 rounded-[1px] bg-hierro" />
+            <span className="text-2xl font-semibold tracking-[-0.03em]">IronDesk</span>
+          </p>
+          <h1 className="text-2xl font-semibold tracking-tight">Iniciar sesión</h1>
+          <p className="mb-6 mt-1 text-tinta-suave">Entra con tu cuenta de administrador.</p>
 
-          {error && <ErrorNote message={error} />}
+          <form onSubmit={onSubmit} className="space-y-4">
+            <Field label="Email">
+              <Input
+                type="email"
+                required
+                autoFocus
+                autoComplete="username"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
+            </Field>
+            <Field label="Contraseña">
+              <Input
+                type="password"
+                required
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+            </Field>
 
-          <Button type="submit" className="w-full" disabled={loading} icon={!loading && <IconLogin />}>
-            {loading ? "Entrando…" : "Entrar"}
-          </Button>
-        </form>
+            {error && <ErrorNote message={error} />}
+
+            <Button type="submit" className="mt-2 w-full" disabled={loading}>
+              {loading ? "Entrando…" : "Entrar"}
+            </Button>
+          </form>
+        </div>
       </div>
     </main>
   );

@@ -196,7 +196,7 @@ export function ProductForm({
             Cada variación tiene su precio y su stock. «Aviso con»: cuando queden esas unidades o menos, saldrá como poco stock.
           </p>
           {rows.map((row, index) => (
-            <fieldset key={row.key} className="rounded-lg border border-linea p-3">
+            <fieldset key={row.key} className="rounded-md border border-linea p-3">
               <legend className="px-1 text-sm font-medium">Variación {index + 1}</legend>
               <div className="grid gap-3 sm:grid-cols-[minmax(0,1.4fr)_repeat(3,minmax(0,1fr))]">
                 <Field label="Nombre" error={fieldErrors[`variants.${index}.name`]}>

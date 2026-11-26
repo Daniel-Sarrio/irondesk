@@ -1,45 +1,47 @@
 @import "tailwindcss";
 
 /*
-  Paleta tomada del propio gimnasio:
-  - suelo: la goma verde oscura del suelo (barra lateral y botones principales)
-  - tiza y papel: el fondo y las hojas del registro
-  - hierro: el azul del disco de 20 kg, solo para enlaces y foco
-  - verde / amarillo / rojo / gris: los estados, como discos de pesas
+  Estética de libro de cuentas de recepción: papel cálido, tinta casi negra,
+  líneas finas en lugar de sombras y un único color de acento, el óxido del
+  hierro, para lo que hay que mirar (enlaces, foco, la pantalla actual).
+  Los estados conservan sus colores (verde, amarillo, rojo, gris), siempre
+  acompañados de texto.
 */
 @theme {
-  --font-sans: "Barlow", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Barlow Condensed", "Barlow", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", monospace;
 
-  --color-suelo: #1d2b27;
-  --color-suelo-claro: #2c403a;
-  --color-suelo-texto: #cfd8d3;
-  --color-tiza: #eef0ed;
-  --color-papel: #ffffff;
-  --color-linea: #d3d9d4;
-  --color-tinta: #1f2a26;
-  --color-tinta-suave: #596660;
-  --color-hierro: #2456c9;
+  /* Tinta: botones principales y textos en zonas oscuras */
+  --color-suelo: #1a1b1d;
+  --color-suelo-claro: #3a3c40;
+  --color-suelo-texto: #b9b7b0;
 
-  --color-verde: #2f8f58;
-  --color-verde-tinta: #1d6a3e;
-  --color-verde-suave: #e0f0e6;
-  --color-amarillo: #dfa21f;
+  --color-tiza: #f4f2ed; /* fondo de la aplicación */
+  --color-papel: #ffffff; /* hojas: tablas, formularios, ventanas */
+  --color-linea: #e3e0d8;
+  --color-tinta: #1a1b1d;
+  --color-tinta-suave: #6d6b65;
+  --color-hierro: #b8460f; /* acento: óxido */
+
+  --color-verde: #2e7d4f;
+  --color-verde-tinta: #1f5c39;
+  --color-verde-suave: #e3efe6;
+  --color-amarillo: #d4940f;
   --color-amarillo-tinta: #6b4a08;
-  --color-amarillo-suave: #faefcf;
-  --color-rojo: #c4443a;
-  --color-rojo-tinta: #8f2a22;
-  --color-rojo-suave: #f7dfdb;
-  --color-gris: #8f9b95;
+  --color-amarillo-suave: #f8eed4;
+  --color-rojo: #c0392b;
+  --color-rojo-tinta: #8c271d;
+  --color-rojo-suave: #f6e0dc;
+  --color-gris: #9a978f;
 
-  /* Sombras suaves, como una hoja de papel sobre la mesa */
-  --shadow-hoja: 0 1px 2px rgb(29 43 39 / 0.06), 0 1px 3px rgb(29 43 39 / 0.08);
-  --shadow-hoja-alta: 0 4px 12px rgb(29 43 39 / 0.1), 0 2px 4px rgb(29 43 39 / 0.06);
+  /* Solo para lo que flota encima: ventanas y menús */
+  --shadow-hoja: 0 1px 0 rgb(26 27 29 / 0.04);
+  --shadow-hoja-alta: 0 12px 32px rgb(26 27 29 / 0.14), 0 2px 6px rgb(26 27 29 / 0.06);
 
-  /* Animaciones: se usan como clases de Tailwind (animate-fade, animate-pop...) */
-  --animate-fade: fade 180ms ease-out;
-  --animate-pop: pop 200ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
-  --animate-rise: rise 260ms ease-out;
+  /* Animaciones discretas: aparecer, nunca rebotar */
+  --animate-fade: fade 160ms ease-out;
+  --animate-pop: rise 180ms ease-out;
+  --animate-rise: rise 200ms ease-out;
   --animate-spin-slow: spin 1.1s linear infinite;
 
   @keyframes fade {
@@ -47,16 +49,10 @@
       opacity: 0;
     }
   }
-  @keyframes pop {
-    from {
-      opacity: 0;
-      transform: translateY(8px) scale(0.97);
-    }
-  }
   @keyframes rise {
     from {
       opacity: 0;
-      transform: translateY(6px);
+      transform: translateY(4px);
     }
   }
 }
@@ -70,8 +66,8 @@
     background-color: var(--color-tiza);
     color: var(--color-tinta);
     font-family: var(--font-sans);
-    font-size: 1.0625rem;
-    line-height: 1.45;
+    font-size: 1rem;
+    line-height: 1.5;
     font-variant-numeric: tabular-nums;
   }
 
@@ -81,7 +77,7 @@
   }
 
   ::selection {
-    background-color: var(--color-verde-suave);
+    background-color: rgb(184 70 15 / 0.18);
   }
 
   /* Si el ordenador tiene activado "reducir movimiento", sin animaciones */
@@ -100,21 +96,19 @@
 .plate {
   display: inline-block;
   flex: none;
-  width: 0.85rem;
-  height: 0.85rem;
+  width: 0.75rem;
+  height: 0.75rem;
   border-radius: 9999px;
   background-color: currentColor;
-  -webkit-mask: radial-gradient(circle at center, transparent 0 19%, #000 20%);
-  mask: radial-gradient(circle at center, transparent 0 19%, #000 20%);
+  -webkit-mask: radial-gradient(circle at center, transparent 0 22%, #000 23%);
+  mask: radial-gradient(circle at center, transparent 0 22%, #000 23%);
 }
 
-/* Fondo del login: discos de pesas muy suaves sobre el verde del suelo */
-.login-fondo {
-  background-color: var(--color-suelo);
-  /* La primera capa queda encima: primero el agujero del disco y luego el disco */
-  background-image:
-    radial-gradient(circle at 15% 20%, var(--color-suelo) 0 40px, transparent 41px),
-    radial-gradient(circle at 15% 20%, rgb(255 255 255 / 0.06) 0 150px, transparent 151px),
-    radial-gradient(circle at 88% 80%, var(--color-suelo) 0 60px, transparent 61px),
-    radial-gradient(circle at 88% 80%, rgb(255 255 255 / 0.05) 0 230px, transparent 231px);
+/* Etiqueta pequeña en mayúsculas: encabezados de tabla y de cifras */
+.eyebrow {
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-tinta-suave);
 }

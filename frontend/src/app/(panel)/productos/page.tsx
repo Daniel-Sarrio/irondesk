@@ -22,7 +22,7 @@ import {
   Select,
   Status,
 } from "@/components/ui";
-import { IconBox, IconPlus } from "@/components/icons";
+import { IconPlus } from "@/components/icons";
 
 const stockFilters = [
   { value: "", label: "Todos" },
@@ -62,7 +62,6 @@ export default function ProductosPage() {
       <PageHeader
         title="Productos"
         subtitle="El inventario del gimnasio: lo que se vende en recepción."
-        icon={<IconBox />}
         actions={
           <Button onClick={() => setCreating(true)} icon={<IconPlus />}>
             Añadir producto
@@ -77,7 +76,6 @@ export default function ProductosPage() {
       ) : products.length === 0 ? (
         <EmptyState
           title="Aún no hay productos"
-          icon={<IconBox />}
           action={
             <Button onClick={() => setCreating(true)} icon={<IconPlus />}>
               Añadir el primero
@@ -136,7 +134,6 @@ export default function ProductosPage() {
           {shown.length === 0 ? (
             <EmptyState
               title="No hay productos con estos filtros"
-              icon={<IconBox />}
               action={
                 <Button variant="secondary" onClick={clearFilters}>
                   Quitar filtros
@@ -175,7 +172,7 @@ function ProductCard({ product }: { product: Product }) {
   return (
     <Link
       href={`/productos/${product.id}`}
-      className="group flex h-full flex-col overflow-hidden rounded-lg border border-linea bg-papel transition-colors hover:border-tinta-suave/50"
+      className="group flex h-full flex-col overflow-hidden rounded-md border border-linea bg-papel transition-colors hover:border-tinta-suave/50"
     >
       <ProductImage
         src={imageUrl(product.image)}
@@ -184,7 +181,7 @@ function ProductCard({ product }: { product: Product }) {
       />
       <div className="flex flex-1 flex-col gap-1 p-3 sm:p-4">
         {product.category && <p className="text-xs font-semibold uppercase tracking-wider text-tinta-suave">{product.category}</p>}
-        <p className="font-display text-xl font-semibold leading-tight group-hover:text-hierro">{product.name}</p>
+        <p className="text-lg font-semibold leading-tight group-hover:underline group-hover:decoration-hierro/40 group-hover:underline-offset-[3px]">{product.name}</p>
         <p className="font-medium">{priceRange(product)}</p>
         <div className="mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pt-2 text-sm">
           {product.active ? <Status tone={info.tone}>{info.label}</Status> : <Status tone="neutral">Desactivado</Status>}

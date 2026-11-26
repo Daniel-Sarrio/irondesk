@@ -23,7 +23,7 @@ import {
   th,
   tr,
 } from "@/components/ui";
-import { IconEdit, IconPlans, IconPlus, IconPower, IconRenew, IconTrash } from "@/components/icons";
+import { IconEdit, IconPlus, IconPower, IconRenew, IconTrash } from "@/components/icons";
 
 export default function PlanesPage() {
   const { data: plans, error, reload } = useApi<Plan[]>("/plans");
@@ -64,7 +64,6 @@ export default function PlanesPage() {
       <PageHeader
         title="Planes"
         subtitle="Las cuotas que ofrece el gimnasio."
-        icon={<IconPlans />}
         actions={
           <Button onClick={() => setEditing("new")} icon={<IconPlus />}>
             Crear plan
@@ -85,7 +84,6 @@ export default function PlanesPage() {
       ) : plans.length === 0 ? (
         <EmptyState
           title="Aún no hay planes"
-          icon={<IconPlans />}
           action={
             <Button onClick={() => setEditing("new")} icon={<IconPlus />}>
               Crear el primero

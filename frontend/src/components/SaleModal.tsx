@@ -98,7 +98,7 @@ export function SaleModal({
           {chosen.length === 0 ? (
             <p className="text-tinta-suave">Añade un artículo con el buscador.</p>
           ) : (
-            <ul className="divide-y divide-linea rounded-lg border border-linea" aria-label="Artículos de la venta">
+            <ul className="divide-y divide-linea rounded-md border border-linea" aria-label="Artículos de la venta">
               {chosen.map(({ variantId, quantity, option }) => (
                 <SaleLine
                   key={variantId}
@@ -138,7 +138,7 @@ export function SaleModal({
 
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-linea pt-4">
             <p className="text-lg">
-              Total: <strong className="font-display text-3xl font-semibold">{formatMoney(total)}</strong>
+              Total: <strong className="font-mono text-2xl font-medium">{formatMoney(total)}</strong>
             </p>
             <div className="flex flex-wrap gap-2">
               <Button variant="secondary" onClick={onClose}>
@@ -258,7 +258,7 @@ function ArticleSearch({
         (matches.length === 0 ? (
           <p className="mt-2 text-sm text-tinta-suave">No hay artículos con stock que coincidan.</p>
         ) : (
-          <ul className="mt-2 divide-y divide-linea rounded-lg border border-linea">
+          <ul className="mt-2 divide-y divide-linea rounded-md border border-linea">
             {matches.map(({ variant, product }) => (
               <li key={variant.id}>
                 <button
@@ -314,7 +314,7 @@ function ClientPicker({ client, onChange }: { client: Client | null; onChange: (
         results.length === 0 ? (
           <p className="mt-2 text-sm text-tinta-suave">No hay clientes que coincidan.</p>
         ) : (
-          <ul className="mt-2 divide-y divide-linea rounded-lg border border-linea">
+          <ul className="mt-2 divide-y divide-linea rounded-md border border-linea">
             {results.slice(0, 5).map((result) => (
               <li key={result.id}>
                 <button

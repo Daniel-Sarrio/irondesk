@@ -22,7 +22,7 @@ import {
   th,
   tr,
 } from "@/components/ui";
-import { IconCash, IconChevronLeft, IconChevronRight, IconClock } from "@/components/icons";
+import { IconChevronLeft, IconChevronRight } from "@/components/icons";
 
 const METHODS: PaymentMethod[] = ["CASH", "CARD", "TRANSFER"];
 
@@ -44,7 +44,7 @@ export default function CajaPage() {
 
   return (
     <>
-      <PageHeader title="Caja" subtitle="Lo ingresado cada día, el efectivo del cajón y el cierre." icon={<IconCash />} />
+      <PageHeader title="Caja" subtitle="Lo ingresado cada día, el efectivo del cajón y el cierre." />
 
       {notice && (
         <div className="mb-4">
@@ -68,7 +68,7 @@ export default function CajaPage() {
         {!isToday && <Button onClick={() => setDay(today)}>Hoy</Button>}
       </section>
 
-      <h2 className="mb-3 font-display text-2xl font-semibold" aria-live="polite">
+      <h2 className="mb-3 text-xl font-semibold tracking-tight" aria-live="polite">
         {formatDayLong(day)}
         {isToday && (
           <span className="ml-2 text-base font-normal text-tinta-suave">{data?.closing ? "(hoy, caja cerrada)" : "(hoy, en curso)"}</span>
@@ -100,7 +100,7 @@ export default function CajaPage() {
             <li className="bg-tiza/60 px-4 py-3">
               <p className="flex items-baseline justify-between gap-3 font-semibold">
                 <span>Total del día</span>
-                <span className="font-display text-2xl">{formatMoney(data.totals.total)}</span>
+                <span className="font-mono text-xl font-medium">{formatMoney(data.totals.total)}</span>
               </p>
               <p className="text-sm text-tinta-suave">
                 Cuotas {formatMoney(data.totals.fees)} · Productos {formatMoney(data.totals.products)}
@@ -141,7 +141,7 @@ export default function CajaPage() {
                   </th>
                   <td className={`${td} text-right font-medium`}>{formatMoney(data.totals.fees)}</td>
                   <td className={`${td} text-right font-medium`}>{formatMoney(data.totals.products)}</td>
-                  <td className={`${td} text-right font-display text-xl font-semibold`}>{formatMoney(data.totals.total)}</td>
+                  <td className={`${td} text-right font-mono text-lg font-medium`}>{formatMoney(data.totals.total)}</td>
                 </tr>
               </tfoot>
             </TableWrap>
@@ -157,11 +157,11 @@ export default function CajaPage() {
           />
 
           <section className="mt-10">
-            <SectionTitle icon={<IconClock />} className="mb-3">
+            <SectionTitle className="mb-3">
               Movimientos del día
             </SectionTitle>
             {data.movements.length === 0 ? (
-              <EmptyState title="Sin movimientos" icon={<IconCash />}>
+              <EmptyState title="Sin movimientos">
                 {isToday ? "Hoy aún no se ha cobrado ninguna cuota ni se ha vendido nada." : "Este día no se cobró nada."}
               </EmptyState>
             ) : (

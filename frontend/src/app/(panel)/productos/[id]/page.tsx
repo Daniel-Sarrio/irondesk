@@ -31,7 +31,7 @@ import {
   th,
   tr,
 } from "@/components/ui";
-import { IconArrowLeft, IconBag, IconBox, IconClock, IconEdit, IconPlus, IconPower, IconStack, IconTrash } from "@/components/icons";
+import { IconArrowLeft, IconBag, IconBox, IconEdit, IconPlus, IconPower, IconTrash } from "@/components/icons";
 
 // Qué ventana está abierta
 type Dialog =
@@ -121,10 +121,10 @@ export default function ProductoDetallePage() {
 
       {/* Imagen grande y datos del producto */}
       <section className={`${card} mt-3 grid gap-5 p-4 sm:grid-cols-[minmax(0,18rem)_minmax(0,1fr)] sm:p-6`}>
-        <ProductImage src={imageUrl(product.image)} alt={product.name} lazy={false} className="w-full rounded-lg border border-linea" />
+        <ProductImage src={imageUrl(product.image)} alt={product.name} lazy={false} className="w-full rounded-md border border-linea" />
         <div className="flex min-w-0 flex-col gap-3">
           {product.category && <p className="text-sm font-semibold uppercase tracking-wider text-tinta-suave">{product.category}</p>}
-          <h1 className="font-display text-4xl font-semibold leading-none tracking-tight">{product.name}</h1>
+          <h1 className="text-[2rem] font-semibold leading-tight tracking-[-0.02em]">{product.name}</h1>
           {product.description && <p className="text-tinta-suave">{product.description}</p>}
           <dl className="grid grid-cols-2 gap-3 sm:max-w-md">
             <Data label="Precio">{priceRange(product)}</Data>
@@ -154,7 +154,7 @@ export default function ProductoDetallePage() {
       {/* Variaciones */}
       <section className="mt-10">
         <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
-          <SectionTitle icon={<IconStack />}>{hasVersions ? "Variaciones" : "Precio y stock"}</SectionTitle>
+          <SectionTitle>{hasVersions ? "Variaciones" : "Precio y stock"}</SectionTitle>
           <Button variant="secondary" icon={<IconPlus />} onClick={() => setDialog({ kind: "variant" })}>
             Añadir variación
           </Button>
@@ -171,7 +171,7 @@ export default function ProductoDetallePage() {
       {selected && (
         <section className="mt-10">
           <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
-            <SectionTitle icon={<IconClock />}>Historial de stock</SectionTitle>
+            <SectionTitle>Historial de stock</SectionTitle>
             {product.variants.length > 1 && (
               <div className="w-full sm:w-64">
                 <Field label="Variación">
@@ -241,7 +241,7 @@ export default function ProductoDetallePage() {
 function Data({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div>
-      <dt className="text-sm text-tinta-suave">{label}</dt>
+      <dt className="eyebrow">{label}</dt>
       <dd className="font-medium">{children}</dd>
     </div>
   );
@@ -366,7 +366,7 @@ function StockHistory({ variant }: { variant: ProductVariant }) {
   if (!movements) return <Loading />;
   if (movements.length === 0) {
     return (
-      <EmptyState title="Sin movimientos" icon={<IconClock />}>
+      <EmptyState title="Sin movimientos">
         Aquí verás cada venta, mercancía recibida y recuento de esta variación.
       </EmptyState>
     );

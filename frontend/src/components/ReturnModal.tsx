@@ -80,7 +80,7 @@ export function ReturnModal({
               Devolver todo
             </Button>
           </legend>
-          <ul className="divide-y divide-linea rounded-lg border border-linea">
+          <ul className="divide-y divide-linea rounded-md border border-linea">
             {lines.map(({ item, left, chosen: value }) => (
               <li key={item.id} className="flex flex-wrap items-center gap-3 p-3">
                 <div className="min-w-40 flex-1">
@@ -133,7 +133,7 @@ export function ReturnModal({
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-linea pt-4">
           <p className="text-lg">
-            A devolver: <strong className="font-display text-3xl font-semibold">{formatMoney(amount)}</strong>
+            A devolver: <strong className="font-mono text-2xl font-medium">{formatMoney(amount)}</strong>
           </p>
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" onClick={onClose}>

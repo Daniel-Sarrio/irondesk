@@ -52,10 +52,10 @@ function TicketView({ ticket }: { ticket: Ticket }) {
       {/* Ancho de un ticket de impresora térmica (80 mm); en un folio queda arriba a la izquierda */}
       <article
         aria-label={`Ticket ${ticket.number}`}
-        className="mx-auto max-w-sm rounded-lg border border-linea bg-papel p-5 font-sans text-sm text-black print:mx-0 print:max-w-[80mm] print:rounded-none print:border-0 print:p-0"
+        className="mx-auto max-w-sm rounded-md border border-linea bg-papel p-5 font-sans text-sm text-black print:mx-0 print:max-w-[80mm] print:rounded-none print:border-0 print:p-0"
       >
         <header className="text-center">
-          <p className="font-display text-xl font-semibold">{ticket.gym.name}</p>
+          <p className="text-lg font-semibold">{ticket.gym.name}</p>
           {ticket.gym.legalName && <p>{ticket.gym.legalName}</p>}
           {ticket.gym.taxId && <p>NIF: {ticket.gym.taxId}</p>}
           {ticket.gym.address && <p>{ticket.gym.address}</p>}

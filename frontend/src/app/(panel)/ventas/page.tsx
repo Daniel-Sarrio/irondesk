@@ -26,7 +26,7 @@ import {
   th,
   tr,
 } from "@/components/ui";
-import { IconBag, IconPlus, IconPrinter, IconReceipt, IconUndo } from "@/components/icons";
+import { IconPlus, IconPrinter, IconReceipt, IconUndo } from "@/components/icons";
 
 const LIMIT = 100;
 
@@ -59,7 +59,6 @@ export default function VentasPage() {
       <PageHeader
         title="Ventas"
         subtitle="Lo vendido en recepción."
-        icon={<IconBag />}
         actions={
           <Button onClick={() => setSelling(true)} icon={<IconPlus />}>
             Nueva venta
@@ -117,7 +116,6 @@ export default function VentasPage() {
       ) : sales.length === 0 ? (
         <EmptyState
           title={hasFilters ? "No hay ventas en esas fechas" : "Aún no hay ventas"}
-          icon={<IconBag />}
           action={
             <Button onClick={() => setSelling(true)} icon={<IconPlus />}>
               Registrar una venta
@@ -161,7 +159,7 @@ export default function VentasPage() {
                       <tr className={tr}>
                         <td className={`${td} whitespace-nowrap`}>
                           <span className={struck}>{formatDateTime(sale.createdAt)}</span>
-                          <span className="block text-sm text-tinta-suave">{sale.ticketNumber}</span>
+                          <span className="block font-mono text-[0.8125rem] text-tinta-suave">{sale.ticketNumber}</span>
                         </td>
                         <td className={td}>
                           <SaleItems sale={sale} />
@@ -310,7 +308,7 @@ function SaleCard({ sale, onReturn }: { sale: Sale; onReturn: () => void }) {
       )}
       <ReturnsList sale={sale} />
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-        <p className={`font-display text-2xl font-semibold ${struck}`}>{formatMoney(sale.total)}</p>
+        <p className={`font-mono text-xl font-medium ${struck}`}>{formatMoney(sale.total)}</p>
         <div className="flex flex-wrap gap-2">
           <Link href={`/tickets/venta/${sale.id}`} className={buttonClass("secondary")}>
             <IconReceipt />
